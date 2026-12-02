@@ -147,5 +147,10 @@ Windows; a tarball missing `templates/` fails the workflow.
 - 2026-12-02, from HERBIE (scaffold-foundation): H7, `src/manifest.ts:212-218`
   names every read failure "no manifest"; read through `readIfExists` and
   name other errors as they are.
+- 2026-12-02, from CI (scaffold-foundation): a generated project opened
+  through a Windows 8.3 short path (`C:\Users\RUNNER~1\…`) fails its own
+  tests: the `@` alias in `templates/common/vitest.config.ts.eta` resolves to
+  the short path, which Vite cannot serve. The scaffold suite now builds under
+  the long path; whether real users meet this is open.
 - 2026-12-02, from HERBIE (scaffold-foundation): H8, `pascalCase` in
   `src/feature.ts:49` repeats `capitalize` in `src/naming.ts:87`.

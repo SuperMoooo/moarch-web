@@ -1,12 +1,13 @@
 // What the scaffold suite shares: real projects made by the real CLI, real
 // processes, a stub API to forward to, and the production server to probe.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 
 import { spawn as crossSpawn } from "cross-spawn";
 
@@ -41,7 +42,11 @@ export const CLI = existsSync(BUILT_CLI) ? BUILT_CLI : SOURCE_CLI;
  * Windows must still get it as one argument.
  */
 export function workspace(): string {
-  const folder = join(mkdtempSync(join(tmpdir(), "moarch-web-scaffold-")), "my space & co");
+  // The long form of the temp folder: on a Windows CI runner tmpdir() is the
+  // 8.3 short path (C:\Users\RUNNER~1\…), and the generated project's `@`
+  // alias then points at a path Vite cannot serve.
+  const temp = realpathSync.native(tmpdir());
+  const folder = join(mkdtempSync(join(temp, "moarch-web-scaffold-")), "my space & co");
   mkdirSync(folder);
   return folder;
 }
@@ -105,13 +110,16 @@ export const projectRunner: ProcessRunner = {
 };
 
 /** Runs [command] in [cwd] and returns how it ended. */
-export function run(
+export async function run(
   cwd: string,
   command: string,
   args: readonly string[],
   env: Readonly<Record<string, string>> = {},
 ): Promise<ProcessResult> {
-  return projectRunner.run(command, args, { cwd, env });
+  const result = await projectRunner.run(command, args, { cwd, env });
+  // GitHub Actions makes Vitest and other tools print colour codes, which
+  // split words such as "Tests  1 passed" for the assertions on output.
+  return { ...result, output: stripVTControlCharacters(result.output) };
 }
 
 /** Runs [command], failing the test with its output unless it exits 0. */
