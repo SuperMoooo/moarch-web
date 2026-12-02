@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join, relative } from "node:path";
+import { delimiter, isAbsolute, join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -88,13 +88,22 @@ describe("finding a command", () => {
   });
 
   it("skips an empty or relative PATH entry, which means the current folder", () => {
-    const folder = mkdtempSync(join(tmpdir(), "moarch-web-path-"));
-    writeFileSync(join(folder, "tool"), "");
-    const relativeEntry = relative(process.cwd(), folder);
+    // The folder lives under the working directory, not the temp folder: on a
+    // Windows CI runner the checkout is on D: and the temp folder on C:, and
+    // across drives path.relative returns an absolute path, which would not
+    // test a relative entry at all.
+    const folder = mkdtempSync(join(process.cwd(), ".moarch-web-path-"));
+    try {
+      writeFileSync(join(folder, "tool"), "");
+      const relativeEntry = relative(process.cwd(), folder);
+      expect(isAbsolute(relativeEntry)).toBe(false);
 
-    expect(findOnPath("tool", { PATH: [".", "", relativeEntry].join(delimiter) }, "linux")).toBe(
-      undefined,
-    );
+      expect(
+        findOnPath("tool", { PATH: [".", "", relativeEntry].join(delimiter) }, "linux"),
+      ).toBeUndefined();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("does not look up a relative path such as ./git", () => {
