@@ -76,9 +76,9 @@ fix there changes light too, and A4 then attacks the result.
 
 | # | Brief | Depends on | Ultron | Status |
 |---|---|---|---|---|
-| B0 | scaffold-foundation ([folder](../scaffold-foundation/)) | — | dropped round 3 | on the line (worthy; HERBIE, then FRIDAY checks CI on `main`) |
+| B0 | scaffold-foundation ([folder](../scaffold-foundation/)) | — | dropped round 3 | shipped (CI green on `main` at `ecc3077`) |
 | B1 | steady-check | B0 | no | waiting |
-| B2 | npm-release | B1 | yes | waiting |
+| B2 | npm-release | B1 | yes | workflow prepared outside the line (user, 2026-12-02); not yet run |
 
 Fix briefs are added here after each area's audit is sorted.
 
@@ -119,6 +119,15 @@ README says how to install and run it.
 Done when: pushing the tag for 0.1.0 publishes it on npm with provenance;
 `npx moarch-web@0.1.0 init shop --framework vite --dry-run` works on Ubuntu and
 Windows; a tarball missing `templates/` fails the workflow.
+
+Prepared on 2026-12-02 at the user's request, outside the line:
+`.github/workflows/release.yml` stages the version with `npm stage publish`
+instead of publishing it, so it goes live only when the maintainer approves it
+on npmjs.com with two-factor authentication. The trusted publisher on npmjs.com
+allows only `npm stage publish`, with the environment `npm`. The smoke test was
+run by hand on Windows (the packed tarball installs, prints `0.1.0`, and
+`init --dry-run` works; a tarball without `templates/` exits 1). Still to do on
+the line: EDITH and Ultron on the workflow, and the first tagged run.
 
 ## Later
 - 2026-12-02, from Fury (scaffold-hardening): the generated `api-error` reads

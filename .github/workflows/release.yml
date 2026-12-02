@@ -1,0 +1,103 @@
+name: Release
+
+# Pushing a tag `v1.2.3` checks that version, packs it, installs the tarball
+# on Ubuntu and Windows and runs it, then stages it on npm. A staged version
+# is not public until a maintainer approves it on npmjs.com (Staged Packages)
+# with two-factor authentication, so CI alone can never put a version live.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: check and pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tag matches package.json version
+        run: test "v$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME}"
+      - run: pnpm check
+      - run: pnpm build
+      - run: npm pack --pack-destination release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: release/*.tgz
+          if-no-files-found: error
+
+  smoke:
+    name: install and run the tarball (${{ matrix.os }})
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Only .nvmrc: the test installs the tarball, never this checkout, so a
+      # file missing from package.json's `files` fails here.
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifact
+      - name: Install the tarball in an empty project and run it
+        shell: bash
+        run: |
+          mkdir try && cd try
+          npm init -y > /dev/null
+          npm install ../artifact/*.tgz
+          test "$(npx moarch-web --version)" = "${GITHUB_REF_NAME#v}"
+          # Renders every template in memory and writes nothing.
+          npx moarch-web init shop --framework vite --dry-run
+
+  publish:
+    name: stage on npm
+    needs: smoke
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      # Trusted publishing: npm accepts this workflow's OIDC token, so no npm
+      # token is stored anywhere. Configured once on npmjs.com for
+      # SuperMoooo/moarch-web, workflow release.yml, environment npm.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      # Staged publishing needs npm 11.15.0 or later.
+      - run: npm install --global npm@11.21.3
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: artifact
+      # `npm stage publish` packs the current folder, so it runs inside the
+      # unpacked tarball: npm gets exactly the files the smoke test ran.
+      - run: tar -xzf artifact/*.tgz
+      - run: npm stage publish --access public
+        working-directory: package

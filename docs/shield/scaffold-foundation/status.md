@@ -22,3 +22,4 @@ Each station adds a row when it finishes. The last row's Next is where the featu
 | 2026-12-02 | Fury | the user put the whole feature on `main` as the repository's first commit, without a pull request; Vision round 2 reviews that commit against the empty tree | Vision |
 | 2026-12-02 | Vision | worthy (round 2; V18–V20 should-fix and Ultron's U7, U10, U12, U15, U16, S4–S8 accepted by the user, on the scaffold-hardening plan) | HERBIE |
 | 2026-12-02 | HERBIE | retro: 2 upgrades applied (H1, H3 in claude-config); H6–H8 to the scaffold-hardening plan's Later list | FRIDAY |
+| 2026-12-02 | FRIDAY | shipped: on `main` without a pull request (user's choice); CI green at `ecc3077` after two test-setup fixes (`9cd6bfc`, `ecc3077`); publishing on npm is brief B2 | — |
