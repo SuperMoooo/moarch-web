@@ -1,0 +1,54 @@
+# Every Monday (and by hand): runs today's official initializers and shadcn/ui,
+# compares the files moarch-web's templates follow with upstream/, the copy
+# taken at the last review, and opens an issue when upstream moved
+# (scripts/upstream-watch.ts). One open issue at a time: a later run comments
+# on it instead.
+name: Upstream watch
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The watch runs the official initializers through `pnpm dlx`; none
+          # of them may find the job's token in .git/config. The issue step
+          # gets it through GH_TOKEN instead.
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Exit 0: nothing moved. 1: upstream moved, the report says how.
+      # 2: the watch itself failed, so the job fails.
+      - id: watch
+        run: |
+          set +e
+          pnpm --silent upstream:watch > upstream-report.md
+          echo "exit-code=$?" >> "$GITHUB_OUTPUT"
+      - if: steps.watch.outputs.exit-code == '2'
+        run: |
+          cat upstream-report.md
+          exit 1
+      - if: steps.watch.outputs.exit-code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Upstream changed since the last review
+        run: |
+          existing=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file upstream-report.md
+          else
+            gh issue create --title "$TITLE" --body-file upstream-report.md
+          fi

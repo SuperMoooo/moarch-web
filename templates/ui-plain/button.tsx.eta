@@ -1,0 +1,76 @@
+// The plain UI kit: shadcn/ui's names, props and classes, without Radix, so a
+// project can add shadcn/ui later and keep every import.
+import * as React from "react";
+
+import { cn } from "@/lib/cn";
+
+const BASE =
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
+const VARIANTS = {
+  default: "bg-primary text-primary-foreground hover:bg-primary/90",
+  destructive:
+    "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20",
+  outline: "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground",
+  secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+  ghost: "hover:bg-accent hover:text-accent-foreground",
+  link: "text-primary underline-offset-4 hover:underline",
+} as const;
+
+const SIZES = {
+  default: "h-9 px-4 py-2 has-[>svg]:px-3",
+  xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
+  sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
+  lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+  icon: "size-9",
+  "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
+  "icon-sm": "size-8",
+  "icon-lg": "size-10",
+} as const;
+
+/** How a button looks. */
+export interface ButtonVariantProps {
+  readonly variant?: keyof typeof VARIANTS | null;
+  readonly size?: keyof typeof SIZES | null;
+}
+
+/** The classes of a button, for a link or other element that should look like one. */
+function buttonVariants({
+  variant,
+  size,
+  className,
+}: ButtonVariantProps & { className?: string }): string {
+  return cn(BASE, VARIANTS[variant ?? "default"], SIZES[size ?? "default"], className);
+}
+
+function Button({
+  className,
+  variant = "default",
+  size = "default",
+  asChild = false,
+  children,
+  ...props
+}: React.ComponentProps<"button"> &
+  ButtonVariantProps & { asChild?: boolean }): React.ReactElement {
+  const classes = buttonVariants({ variant, size, className: className ?? "" });
+  // asChild: style the one child (a link, say) as the button instead of
+  // wrapping it, as Radix's Slot does.
+  if (asChild && React.isValidElement<{ className?: string }>(children)) {
+    return React.cloneElement(children, {
+      className: cn(classes, children.props.className),
+    });
+  }
+  return (
+    <button
+      data-slot="button"
+      data-variant={variant}
+      data-size={size}
+      className={classes}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+export { Button, buttonVariants };

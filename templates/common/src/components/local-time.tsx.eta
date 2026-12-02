@@ -1,0 +1,29 @@
+<% if (it.isHeavy) { -%>
+"use client";
+
+<% } -%>
+// A time shown in the reader's own time zone, safely with server rendering.
+//
+// The server cannot know the reader's time zone, so it renders the ISO time
+// and the browser swaps in its local time after hydration. Rendering local
+// time on both sides would make the two disagree and React warn.
+import { useSyncExternalStore, type ReactElement } from "react";
+
+function subscribeToNothing(): () => void {
+  return (): void => undefined;
+}
+
+interface LocalTimeProps {
+  /** The moment, as an ISO 8601 string (`2026-01-01T12:00:00Z`). */
+  readonly iso: string;
+}
+
+/** `<time>` holding [iso], shown in the reader's local time once in the browser. */
+export function LocalTime({ iso }: LocalTimeProps): ReactElement {
+  const isBrowser = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+  return <time dateTime={iso}>{isBrowser ? new Date(iso).toLocaleString() : iso}</time>;
+}

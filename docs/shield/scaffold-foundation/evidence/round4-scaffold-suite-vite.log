@@ -1,0 +1,10 @@
+$ vitest run --project scaffold
+
+ RUN  v5.1.2 C:/Mo/projects/tools/moarch-web
+
+
+ Test Files  3 passed | 2 skipped (5)
+      Tests  21 passed | 55 skipped (76)
+   Start at  16:41:59
+   Duration  645.83s (tests 100%)
+

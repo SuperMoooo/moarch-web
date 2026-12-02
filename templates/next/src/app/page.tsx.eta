@@ -1,0 +1,15 @@
+// The home page. Pages stay thin: the page's parts live in its feature.
+import type { ReactElement } from "react";
+
+import { publicConfig } from "@/config/public-config";
+import { ApiStatusPanel } from "@/features/api-status/components/api-status-panel";
+
+/** The page at `/`. */
+export default function HomePage(): ReactElement {
+  return (
+    <section className="flex max-w-xl flex-col gap-6">
+      <h1 className="text-3xl font-semibold tracking-tight">{publicConfig().appName}</h1>
+      <ApiStatusPanel />
+    </section>
+  );
+}

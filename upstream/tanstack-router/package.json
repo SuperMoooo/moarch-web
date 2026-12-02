@@ -1,0 +1,29 @@
+{
+  "scripts": {
+    "build": "vite build",
+    "check": "prettier --check .",
+    "dev": "vite dev --port 3000",
+    "format": "prettier --write . && eslint --fix",
+    "generate-routes": "tsr generate",
+    "lint": "eslint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "1",
+    "react": "19",
+    "react-dom": "19"
+  },
+  "devDependencies": {
+    "@tanstack/eslint-config": "0.5",
+    "@tanstack/router-cli": "1",
+    "@tanstack/router-plugin": "1",
+    "@types/node": "22",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "@vitejs/plugin-react": "6",
+    "eslint": "9",
+    "prettier": "3",
+    "typescript": "6",
+    "vite": "8"
+  }
+}

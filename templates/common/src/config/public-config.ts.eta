@@ -1,0 +1,53 @@
+// Configuration the browser may see. Every value here ends up in the
+// JavaScript bundle, so nothing secret belongs in it; server-only values
+<% if (it.hasWebServer) { -%>
+// live in server-config.ts.
+<% } else { -%>
+// do not exist on light (the API keeps its own secrets).
+<% } -%>
+//
+// The values are checked when the app is built (the build config calls
+// `parsePublicConfig`), so a bad value fails `pnpm build`, not a user's visit.
+import { z } from "zod";
+
+const publicConfigSchema = z.object({
+  /** The name the app shows in its header and title. */
+  appName: z.string().min(1),
+});
+
+/** The browser's configuration. */
+export type PublicConfig = z.infer<typeof publicConfigSchema>;
+
+/** The public configuration read from [env], or an error naming the bad variable. */
+export function parsePublicConfig(env: Readonly<Record<string, string | undefined>>): PublicConfig {
+  const parsed = publicConfigSchema.safeParse({
+<% if (it.isHeavy) { -%>
+    appName: env.NEXT_PUBLIC_APP_NAME ?? "<%= it.name %>",
+<% } else { -%>
+    appName: env.VITE_APP_NAME ?? "<%= it.name %>",
+<% } -%>
+  });
+  if (!parsed.success) {
+<% if (it.isHeavy) { -%>
+    throw new Error("NEXT_PUBLIC_APP_NAME must not be empty.");
+<% } else { -%>
+    throw new Error("VITE_APP_NAME must not be empty.");
+<% } -%>
+  }
+  return parsed.data;
+}
+
+let cachedConfig: PublicConfig | undefined;
+
+/** The configuration the app runs with, read once from the build's values. */
+export function publicConfig(): PublicConfig {
+  cachedConfig ??= parsePublicConfig({
+<% if (it.isHeavy) { -%>
+    // Next inlines each NEXT_PUBLIC_ value at build time, by its full name.
+    NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
+<% } else { -%>
+    VITE_APP_NAME: import.meta.env.VITE_APP_NAME as string | undefined,
+<% } -%>
+  });
+  return cachedConfig;
+}

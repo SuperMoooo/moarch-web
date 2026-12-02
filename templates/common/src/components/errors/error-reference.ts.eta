@@ -1,0 +1,13 @@
+// The reference an error page shows, so a person can quote it to support.
+import { isApiError } from "@/lib/api/api-error";
+
+/** The request ID for an API failure, Next's digest for a server error, or nothing. */
+export function errorReference(error: unknown): string | undefined {
+  if (isApiError(error)) {
+    return error.requestId;
+  }
+  if (error instanceof Error && "digest" in error && typeof error.digest === "string") {
+    return error.digest;
+  }
+  return undefined;
+}

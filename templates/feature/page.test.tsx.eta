@@ -1,0 +1,21 @@
+import { screen } from "@testing-library/react";
+
+import { renderWithProviders } from "@/testing/render";
+
+import { <%= it.feature.pascal %>Page } from "./<%= it.feature.kebab %>-page";
+
+describe("the <%= it.feature.title %> page", () => {
+<% if (it.exampleCell !== null) { -%>
+  it("shows what the API lists", async () => {
+    renderWithProviders(<<%= it.feature.pascal %>Page />);
+
+    expect(await screen.findAllByRole("cell", { name: <%= it.literal(it.exampleCell) %> })).not.toHaveLength(0);
+  });
+<% } else { -%>
+  it("shows its heading", () => {
+    renderWithProviders(<<%= it.feature.pascal %>Page />);
+
+    expect(screen.getByRole("heading", { name: "<%= it.feature.title %>" })).toBeInTheDocument();
+  });
+<% } -%>
+});

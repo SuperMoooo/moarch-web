@@ -1,0 +1,106 @@
+# AGENTS.md
+
+Guidance for coding agents (Claude Code, Codex, Cursor, Copilot, Gemini CLI)
+working in this project. `CLAUDE.md` imports this file; step-by-step
+procedures for common changes are in `.agents/skills/`.
+
+## What this is
+
+<% if (it.isLight) { -%>
+A React single-page app on Vite and TanStack Router (moarch-web's light
+framework).
+<% } else if (it.isMedium) { -%>
+A server-rendered React app on TanStack Start (moarch-web's medium framework).
+<% } else { -%>
+A server-rendered React app on Next.js, App Router (moarch-web's heavy
+framework).
+<% } -%>
+Tailwind CSS 4, TanStack Query, Zod, and a client generated from the API's
+OpenAPI description. The data and business rules live in a separate API; this
+project never gets its own database.
+
+## Commands
+
+```bash
+pnpm dev             # run the app
+pnpm check           # <% if (it.isTanStack) { %>routes, <% } %>typecheck, lint, format check, tests: "done"
+pnpm test            # Vitest; the API is mocked with MSW (src/testing)
+<% if (it.has.e2e) { -%>
+pnpm e2e             # Playwright against a production build
+<% } -%>
+pnpm api:pull        # fetch the API's description into openapi.json
+pnpm api:generate    # regenerate src/lib/api/generated from openapi.json
+<% if (it.isTanStack) { -%>
+pnpm routes          # regenerate src/routeTree.gen.ts after adding a route
+<% } -%>
+pnpm dlx moarch-web create feature <name>   # a new business area
+```
+
+## Layout
+
+- `src/<% if (it.isHeavy) { %>app<% } else { %>routes<% } %>/`: routes. Keep them thin: a route renders a feature's component.
+- `src/features/<name>/`: one business area, with `components/`, `api/` (query
+  and mutation hooks wrapping the generated client) and tests beside the code.
+- `src/components/`: shared UI (`ui/` is the kit, `layout/`, `errors/`).
+- `src/lib/`: shared code, including the API client (`lib/api/`).
+- `src/config/`: typed configuration.
+- `src/server/`: forwarding to the API and request guards<% if (it.isLight) { %> (dev server only)<% } %>.
+- `src/testing/`: test setup and the mock API.
+
+## Rules
+
+`pnpm lint` enforces most of these; never silence a rule to get past it.
+
+- **Features never import each other**, and shared code never imports a
+  feature. Move what two features share to `components` or `lib`.
+- **No `any`**, and every function declares its return type. Parse unknown data
+  with Zod instead of casting it.
+- **Direction-neutral Tailwind classes**: `ms-`/`me-`, `ps-`/`pe-`,
+  `start-`/`end-`, `text-start`/`text-end`. Never `ml-`, `pr-`, `left-`,
+  `text-left`.
+- **Colours by role** from `src/styles.css` (`bg-card`, `text-muted-foreground`),
+  never raw values.
+- **No `dangerouslySetInnerHTML`.**
+- **Call the API only through `src/lib/api`.** Wrap a generated function with
+  `callSdk` in a feature's `api/` hook; never call `fetch` for the API
+  directly. Retries happen in the client; never turn on TanStack Query's retry.
+- **Never edit generated files**: `src/lib/api/generated/`<% if (it.isTanStack) { %>,
+  `src/routeTree.gen.ts`<% } %> and `.moarch-web.yaml`.
+<% if (it.hasWebServer) { -%>
+- **Server-only values stay on the server**: read `API_URL` and the rest
+  through `src/config/server-config.ts`, only from server code.
+<% } -%>
+- **Times rendered on the server** go through `<LocalTime iso={…} />`.
+- Keep the `// moarch:` anchor lines: `moarch-web create feature` adds lines
+  above them.
+
+## Code people can read
+
+Names in the product's words (`unpaidOrders`, not `data`), a verb for a
+function, one job per function, early returns, and a comment for every _why_ a
+reader would stop at. A doc comment on every exported function and component.
+
+## Tests
+
+A test is named for the behaviour it proves and asserts what a user sees
+(Testing Library queries by role and text). Mock the API with MSW handlers in
+`src/testing/handlers/`, never by mocking the client.
+
+## Done when
+
+```bash
+pnpm check
+```
+
+passes. After a change, say what changed, what happens now when it runs, and
+how to see it.
+
+## Skills
+
+| Skill                                                    | For                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| [`add-feature`](.agents/skills/add-feature/SKILL.md)     | A new business area, from the API description               |
+| [`fix-bug`](.agents/skills/fix-bug/SKILL.md)             | A bug, reproduced by a test first                           |
+| [`write-tests`](.agents/skills/write-tests/SKILL.md)     | Tests for a component, a hook or the client                 |
+| [`make-readable`](.agents/skills/make-readable/SKILL.md) | Clearer names, smaller functions, comments that explain why |
+| [`explain`](.agents/skills/explain/SKILL.md)             | How the code works, step by step                            |

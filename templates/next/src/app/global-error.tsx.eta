@@ -1,0 +1,26 @@
+"use client";
+
+// Shown when the root layout itself throws, so it renders its own document.
+import type { ReactElement } from "react";
+
+import { ErrorPage } from "@/components/errors/error-page";
+import { errorReference } from "@/components/errors/error-reference";
+
+import "../styles.css";
+
+interface GlobalErrorProps {
+  readonly error: Error & { readonly digest?: string };
+}
+
+/** The error page for a failure outside every page. */
+export default function GlobalError({ error }: GlobalErrorProps): ReactElement {
+  return (
+    <html lang="en" dir="ltr">
+      <body>
+        <main className="mx-auto w-full max-w-5xl px-6 py-10">
+          <ErrorPage reference={errorReference(error)} />
+        </main>
+      </body>
+    </html>
+  );
+}

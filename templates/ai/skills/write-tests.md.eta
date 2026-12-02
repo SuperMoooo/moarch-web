@@ -1,0 +1,43 @@
+---
+name: <%= it.skill.name %>
+description: <%= it.literal(it.skill.description) %>
+---
+
+# Write tests that prove behaviour
+
+## What to test
+
+- **Components**: what a person sees and can do. Render with
+  `renderWithProviders` (`src/testing/render.tsx`), find elements by role and
+  text (`screen.getByRole("button", { name: "Save" })`), act with
+  `@testing-library/user-event`.
+- **API hooks and client code**: through the real client, with the API
+  answered by MSW. Never mock `src/lib/api`.
+- **Pure functions**: plain input and output.
+
+## The mock API
+
+`src/testing/handlers/<feature>.ts` holds a feature's default answers. Inside
+one test, override an answer:
+
+```ts
+server.use(http.get("/api/v1/orders", () => HttpResponse.json([], { status: 200 })));
+```
+
+A request no handler answers fails the test, so every call a component makes
+is one the test chose.
+
+## Rules
+
+- Name a test for the behaviour it proves ("shows the request ID when the API
+  is unreachable"), and before writing it, know which change would turn it red.
+- Cover loading, empty, error and data states.
+- A red test is fixed in the code, never by loosening the test.
+
+## Done when
+
+```bash
+pnpm check
+```
+
+passes.

@@ -1,0 +1,232 @@
+// The web server's forwarding of `/api/…` and `/health/ready` to the API,
+// with the rules in forwarding.ts: the path, the allowlisted headers, the
+// request ID, the user's address, the body limit, and the failure answers.
+<% if (it.isHeavy) { -%>
+import "server-only";
+<% } else { -%>
+import "@tanstack/react-start/server-only";
+<% } -%>
+
+import {
+  API_TIMEOUT,
+  API_UNREACHABLE,
+  BAD_PATH,
+  FORWARDED_REQUEST_HEADERS,
+  HOP_BY_HOP_HEADERS,
+  MAX_FORWARDED_BODY_BYTES,
+  PAYLOAD_TOO_LARGE,
+  appendForwardedFor,
+  failureBody,
+  forwardTarget,
+  type ForwardingFailure,
+} from "./forwarding";
+
+/** Where to forward, and what the forwarder knows about the caller. */
+export interface ForwardOptions {
+  readonly apiUrl: string;
+  readonly timeoutMs: number;
+  /** The request ID the middleware gave this request, sent on to the API. */
+  readonly requestId: string;
+  /** The address the request came from, appended to `X-Forwarded-For`. */
+  readonly clientAddress: string | undefined;
+}
+
+class BodyTooLargeError extends Error {}
+
+function failure(failureKind: ForwardingFailure, requestId: string): Response {
+  return new Response(failureBody(failureKind), {
+    status: failureKind.status,
+    headers: { "Content-Type": "application/json", "X-Request-ID": requestId },
+  });
+}
+
+function forwardedHeaders(
+  request: Request,
+  requestId: string,
+  clientAddress: string | undefined,
+): Headers {
+  const headers = new Headers();
+  for (const [name, value] of request.headers) {
+    if (FORWARDED_REQUEST_HEADERS.has(name)) {
+      headers.set(name, value);
+    }
+  }
+  headers.set("X-Request-ID", requestId);
+  const forwardedFor = appendForwardedFor(request.headers.get("x-forwarded-for"), clientAddress);
+  if (forwardedFor !== undefined) {
+    headers.set("X-Forwarded-For", forwardedFor);
+  }
+  const url = new URL(request.url);
+  headers.set("X-Forwarded-Proto", url.protocol.replace(":", ""));
+  // The Host the browser used, not the URL's host: Next builds `request.url`
+  // from its own configured host and port (localhost:3000), whatever the
+  // browser reached. The API decides whether to trust this value.
+  headers.set("X-Forwarded-Host", request.headers.get("host") ?? url.host);
+  // The body is passed on as a stream; fetch sets its own length or chunking.
+  headers.delete("content-length");
+  return headers;
+}
+
+// The browser's upload is never cancelled, only read to its end and
+// dropped, and a refusal is answered once it has ended. Cancelling Node's
+// request stream while data still arrives crashes the server ("Controller is
+// already closed"); answering first and closing with data unread resets the
+// connection, and the browser never sees the answer.
+
+/** Reads what is left of [reader] and drops it. */
+async function discardRest(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+  try {
+    while (!(await reader.read()).done) {
+      // Dropped: the API never gets it.
+    }
+  } catch {
+    // The browser went away; there is nothing left to read.
+  }
+}
+
+/** Settles when [signal] aborts. */
+function untilAborted(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    signal.addEventListener(
+      "abort",
+      () => {
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
+/** Waits for a refused upload to end, but never past [deadline]: an endless one is cut off. */
+async function afterUploadEnds(ended: Promise<void>, deadline: AbortSignal): Promise<void> {
+  await Promise.race([ended, untilAborted(deadline)]);
+}
+
+/** The browser's upload as it is forwarded, and when it has been read to its end. */
+interface LimitedUpload {
+  /** The upload, failing with `BodyTooLargeError` once more than 10 MB has passed. */
+  readonly body: ReadableStream<Uint8Array>;
+  readonly ended: Promise<void>;
+}
+
+function limitedUpload(source: ReadableStream<Uint8Array>): LimitedUpload {
+  const reader = source.getReader();
+  let markEnded = (): void => undefined;
+  const ended = new Promise<void>((resolve) => {
+    markEnded = resolve;
+  });
+  const dropRest = (): void => {
+    void discardRest(reader).then(markEnded);
+  };
+  let received = 0;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller): Promise<void> {
+      const chunk = await reader.read().catch((error: unknown) => {
+        markEnded();
+        throw error;
+      });
+      if (chunk.done) {
+        markEnded();
+        controller.close();
+        return;
+      }
+      received += chunk.value.byteLength;
+      if (received > MAX_FORWARDED_BODY_BYTES) {
+        controller.error(new BodyTooLargeError());
+        dropRest();
+        return;
+      }
+      controller.enqueue(chunk.value);
+    },
+    // fetch gives up on the body when the API fails or is too slow.
+    cancel: dropRest,
+  });
+  return { body, ended };
+}
+
+// Never passed back: the API's cookies (sign-in decides those), and the
+// body's encoding and length, since fetch has already decoded the body.
+const WITHHELD_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
+  "set-cookie",
+  "content-encoding",
+  "content-length",
+]);
+
+function returnedHeaders(response: Response): Headers {
+  const headers = new Headers();
+  for (const [name, value] of response.headers) {
+    if (!HOP_BY_HOP_HEADERS.has(name) && !WITHHELD_RESPONSE_HEADERS.has(name)) {
+      headers.set(name, value);
+    }
+  }
+  return headers;
+}
+
+function causeChain(error: unknown): unknown[] {
+  const chain: unknown[] = [];
+  let current: unknown = error;
+  while (current !== undefined && current !== null && chain.length < 5) {
+    chain.push(current);
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return chain;
+}
+
+/** Forwards [request] to the API and returns its answer, or the failure answer. */
+export async function forwardToApi(request: Request, options: ForwardOptions): Promise<Response> {
+  const { requestId } = options;
+  const url = new URL(request.url);
+  const target = forwardTarget(`${url.pathname}${url.search}`, options.apiUrl);
+  if (target === undefined) {
+    return failure(BAD_PATH, requestId);
+  }
+  // The limit is on the API's answer starting, not on its body: once the
+  // headers arrive the clock stops, so a long download streams to the end.
+  const deadline = new AbortController();
+  const clock = setTimeout(() => {
+    deadline.abort(new DOMException("The API did not answer in time.", "TimeoutError"));
+  }, options.timeoutMs);
+  const timeout = deadline.signal;
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (declaredLength > MAX_FORWARDED_BODY_BYTES) {
+    if (request.body !== null) {
+      await afterUploadEnds(discardRest(request.body.getReader()), timeout);
+    }
+    clearTimeout(clock);
+    return failure(PAYLOAD_TOO_LARGE, requestId);
+  }
+
+  const hasBody = request.body !== null && request.method !== "GET" && request.method !== "HEAD";
+  const upload = hasBody ? limitedUpload(request.body) : undefined;
+  try {
+    const response = await fetch(target, {
+      method: request.method,
+      headers: forwardedHeaders(request, requestId, options.clientAddress),
+      body: upload?.body ?? null,
+      signal: AbortSignal.any([timeout, request.signal]),
+      redirect: "manual",
+      // Streams the body to the API as it arrives, rather than buffering it.
+      duplex: "half",
+    } as RequestInit);
+    clearTimeout(clock);
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: returnedHeaders(response),
+    });
+  } catch (error) {
+    // Read before waiting for the upload, which may itself run out the clock.
+    const hasTimedOut = timeout.aborted;
+    if (upload !== undefined) {
+      await afterUploadEnds(upload.ended, timeout);
+    }
+    clearTimeout(clock);
+    if (causeChain(error).some((cause) => cause instanceof BodyTooLargeError)) {
+      return failure(PAYLOAD_TOO_LARGE, requestId);
+    }
+    if (hasTimedOut) {
+      return failure(API_TIMEOUT, requestId);
+    }
+    return failure(API_UNREACHABLE, requestId);
+  }
+}

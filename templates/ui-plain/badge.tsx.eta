@@ -1,0 +1,47 @@
+// The plain UI kit: shadcn/ui's names, props and classes, without Radix, so a
+// project can add shadcn/ui later and keep every import.
+import * as React from "react";
+
+import { cn } from "@/lib/cn";
+
+const BASE =
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [&>svg]:pointer-events-none [&>svg]:size-3";
+
+const VARIANTS = {
+  default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+  secondary: "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+  destructive: "bg-destructive text-white [a&]:hover:bg-destructive/90",
+  outline: "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+  ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+  link: "text-primary underline-offset-4 [a&]:hover:underline",
+} as const;
+
+/** How a badge looks. */
+export interface BadgeVariantProps {
+  readonly variant?: keyof typeof VARIANTS | null;
+}
+
+/** The classes of a badge. */
+function badgeVariants({ variant }: BadgeVariantProps): string {
+  return cn(BASE, VARIANTS[variant ?? "default"]);
+}
+
+function Badge({
+  className,
+  variant = "default",
+  asChild = false,
+  children,
+  ...props
+}: React.ComponentProps<"span"> & BadgeVariantProps & { asChild?: boolean }): React.ReactElement {
+  const classes = cn(badgeVariants({ variant }), className);
+  if (asChild && React.isValidElement<{ className?: string }>(children)) {
+    return React.cloneElement(children, { className: cn(classes, children.props.className) });
+  }
+  return (
+    <span data-slot="badge" data-variant={variant} className={classes} {...props}>
+      {children}
+    </span>
+  );
+}
+
+export { Badge, badgeVariants };

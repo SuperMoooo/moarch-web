@@ -1,0 +1,132 @@
+$ vitest run --project scaffold --reporter=verbose
+
+ RUN  v5.1.2 C:/Mo/projects/tools/moarch-web
+
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > records every catalog file's hash, and none for what is generated later (AC10) 3678ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > formats and lint-fixes a file the agent just edited (AC31's hook) 16348ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > api:check passes on a fresh client and fails once a generated file is edited (AC32) 5855ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > api:pull writes the API's /openapi.json into openapi.json (AC32) 1193ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > pnpm lint fails on an `any` (AC22) 14084ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > pnpm lint fails on dangerouslySetInnerHTML (AC22) 11047ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > pnpm lint fails on one feature importing another (AC22) 11310ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > pnpm lint fails on a shared component importing a feature (AC22) 11677ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > pnpm lint fails on an `ml-4` class (AC22) 12570ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > pnpm lint fails on an exported function with no return type (AC22) 14302ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > pnpm lint fails on a private function with no return type (AC22) 17229ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > pnpm lint accepts a callback typed by where it is passed (AC22) 14068ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on start > passes check, builds with no API_URL, and passes e2e with the browser fixtures (AC2, AC21, AC23, AC24) 66248ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > puts the security headers on every kind of response, with a new nonce each time (AC19) 222ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > forwards /api/… and /health/ready, and nothing else (AC17) 90ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > refuses /api/../x with 400, and sends nothing outside /api/ (AC17) 25ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > refuses /api/%2e%2e/x with 400, and sends nothing outside /api/ (AC17) 15ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > refuses /api/..%2fx with 400, and sends nothing outside /api/ (AC17) 19ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > drops Cookie and unknown headers, and appends the client to X-Forwarded-For (AC17) 37ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > answers an 11 MB body with 413 in the error shape, chunked: false (AC17) 137ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > answers an 11 MB body with 413 in the error shape, chunked: true (AC17) 196ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > answers an API slower than API_TIMEOUT_MS with 504 api_timeout (AC17) 1021ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > refuses a write from another site with 403 forbidden_origin (AC20) 8ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > refuses a write with no Origin with 403 forbidden_origin (AC20) 8ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > refuses a write with Origin null with 403 forbidden_origin (AC20) 7ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > refuses a write from another site, claiming its host with 403 forbidden_origin (AC20) 7ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > forwards a write from the app (AC20) 15ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > forwards a write from the app, with a forwarded host (AC20) 12ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > answers a stopped API with 502 api_unreachable, then reaches a new API_URL with no rebuild (AC17) 2542ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > refuses to start without API_URL, naming it (AC21) 1229ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the start production server > fails the build when a browser component imports the server-only config (AC21) 3871ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > create feature on start > writes the orders feature from the API description, which then passes check and build (AC25) 63036ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > create feature on start > shows the example order in the feature's own test (AC25) 5924ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > create feature on start > writes a page with no api/ folder for a feature no operation is tagged with (AC26) 60682ms
+ ✓ |scaffold| tests/scaffold/doctor.test.ts > doctor on start > init with the registry unreachable keeps every file and points at doctor --fix (AC11) 2372ms
+ ✓ |scaffold| tests/scaffold/doctor.test.ts > doctor on start > doctor --fix finishes the setup, and then the project passes its check (AC11) 83126ms
+ ✓ |scaffold| tests/scaffold/doctor.test.ts > doctor on start > --fix restores the client and a removed package, and leaves a deleted anchor listed (AC30) 20362ms
+ × |scaffold| tests/scaffold/unticked.test.ts > a project with every option unticked on start > passes check and build (AC3) 30253ms
+   → Wrote 79 files, .env and .moarch-web.yaml in C:\Users\andre\AppData\Local\Temp\moarch-web-scaffold-xAYjsA\my space & co\plain.
+Setting up:
+  pnpm install
+`pnpm install` failed (exit code 1):
+  Progress: resolved 404, reused 368, downloaded 0, added 110
+  Progress: resolved 404, reused 368, downloaded 0, added 127
+  Progress: resolved 404, reused 368, downloaded 0, added 138
+  Progress: resolved 404, reused 368, downloaded 0, added 149
+  Progress: resolved 404, reused 368, downloaded 0, added 159
+  Progress: resolved 404, reused 368, downloaded 0, added 175
+  Progress: resolved 404, reused 368, downloaded 0, added 199
+  Progress: resolved 404, reused 368, downloaded 0, added 221
+  Progress: resolved 404, reused 368, downloaded 0, added 237
+  Progress: resolved 404, reused 368, downloaded 0, added 252
+  Progress: resolved 404, reused 368, downloaded 0, added 273
+  Progress: resolved 404, reused 368, downloaded 0, added 292
+  Progress: resolved 404, reused 368, downloaded 0, added 305
+  Progress: resolved 404, reused 368, downloaded 0, added 317
+  Progress: resolved 404, reused 368, downloaded 0, added 330
+  Progress: resolved 404, reused 368, downloaded 0, added 338
+  Progress: resolved 404, reused 368, downloaded 0, added 347
+  Progress: resolved 404, reused 368, downloaded 0, added 359
+  Progress: resolved 404, reused 368, downloaded 0, added 366
+  [ERR_PNPM_EPERM] [importPackage C:\Users\andre\AppData\Local\Temp\moarch-web-scaffold-xAYjsA\my space & co\plain\node_modules\.pnpm\resolve-pkg-maps@1.0.0\node_modules\resolve-pkg-maps] EPERM: operation not permitted, mkdir 'C:\Users\andre\AppData\Local\Temp\moarch-web-scaffold-xAYjsA\my space & co\plain\node_modules\.pnpm\resolve-pkg-maps@1.0.0\node_modules\resolve-pkg-maps'
+The files are in place. Fix the cause, then finish the setup with `moarch-web doctor --fix`.: expected 1 to be +0 // Object.is equality
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > puts the security headers on every kind of response (AC19)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > serves index.html as no-cache, and a missing asset as a 404, never the app (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > forwards /api/… and /health/ready, and nothing else (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > refuses /api/../x with 400, and sends nothing outside /api/ (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > refuses /api/%2e%2e/x with 400, and sends nothing outside /api/ (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > refuses /api/..%2fx with 400, and sends nothing outside /api/ (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > drops Cookie and unknown headers, and appends the client to X-Forwarded-For (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > answers an 11 MB body with 413 in the error shape, chunked: false (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > answers an 11 MB body with 413 in the error shape, chunked: true (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > answers an API slower than API_TIMEOUT_MS with 504 api_timeout (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > answers a stopped API with 502 api_unreachable (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > refuses to start without API_URL, naming it (AC18)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |scaffold| tests/scaffold/unticked.test.ts > a project with every option unticked on start > passes check and build (AC3)
+AssertionError: Wrote 79 files, .env and .moarch-web.yaml in C:\Users\andre\AppData\Local\Temp\moarch-web-scaffold-xAYjsA\my space & co\plain.
+Setting up:
+  pnpm install
+`pnpm install` failed (exit code 1):
+  Progress: resolved 404, reused 368, downloaded 0, added 110
+  Progress: resolved 404, reused 368, downloaded 0, added 127
+  Progress: resolved 404, reused 368, downloaded 0, added 138
+  Progress: resolved 404, reused 368, downloaded 0, added 149
+  Progress: resolved 404, reused 368, downloaded 0, added 159
+  Progress: resolved 404, reused 368, downloaded 0, added 175
+  Progress: resolved 404, reused 368, downloaded 0, added 199
+  Progress: resolved 404, reused 368, downloaded 0, added 221
+  Progress: resolved 404, reused 368, downloaded 0, added 237
+  Progress: resolved 404, reused 368, downloaded 0, added 252
+  Progress: resolved 404, reused 368, downloaded 0, added 273
+  Progress: resolved 404, reused 368, downloaded 0, added 292
+  Progress: resolved 404, reused 368, downloaded 0, added 305
+  Progress: resolved 404, reused 368, downloaded 0, added 317
+  Progress: resolved 404, reused 368, downloaded 0, added 330
+  Progress: resolved 404, reused 368, downloaded 0, added 338
+  Progress: resolved 404, reused 368, downloaded 0, added 347
+  Progress: resolved 404, reused 368, downloaded 0, added 359
+  Progress: resolved 404, reused 368, downloaded 0, added 366
+  [ERR_PNPM_EPERM] [importPackage C:\Users\andre\AppData\Local\Temp\moarch-web-scaffold-xAYjsA\my space & co\plain\node_modules\.pnpm\resolve-pkg-maps@1.0.0\node_modules\resolve-pkg-maps] EPERM: operation not permitted, mkdir 'C:\Users\andre\AppData\Local\Temp\moarch-web-scaffold-xAYjsA\my space & co\plain\node_modules\.pnpm\resolve-pkg-maps@1.0.0\node_modules\resolve-pkg-maps'
+The files are in place. Fix the cause, then finish the setup with `moarch-web doctor --fix`.: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/scaffold/unticked.test.ts:29:35
+     27|     );
+     28|
+     29|     expect(exitCode, output.text).toBe(0);
+       |                                   ^
+     30|     const root = join(parent, "plain");
+     31|     await mustRun(root, "pnpm", ["check"]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed | 1 skipped (4)
+      Tests  1 failed | 37 passed | 12 skipped (50)
+   Start at  16:17:08
+   Duration  513.68s (tests 100%)
+
+[ELIFECYCLE] Command failed with exit code 1.

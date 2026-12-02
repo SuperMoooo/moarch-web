@@ -1,0 +1,8 @@
+// The <%= it.feature.title %> page. Routes stay thin: the page lives in its feature.
+import { createFileRoute } from "@tanstack/react-router";
+
+import { <%= it.feature.pascal %>Page } from "@/features/<%= it.feature.kebab %>/components/<%= it.feature.kebab %>-page";
+
+export const Route = createFileRoute("/<%= it.feature.kebab %>/")({
+  component: <%= it.feature.pascal %>Page,
+});

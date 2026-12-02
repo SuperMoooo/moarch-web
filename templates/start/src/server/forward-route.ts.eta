@@ -1,0 +1,27 @@
+// The handler both forwarding routes use (`/api/$` and `/health/ready`).
+import "@tanstack/react-start/server-only";
+
+import { getRequestIP } from "@tanstack/react-start/server";
+
+import { serverConfig } from "@/config/server-config";
+
+import { forwardToApi } from "./forward-to-api";
+
+/** What a server route handler is given that the forwarder needs. */
+interface ForwardRouteContext {
+  readonly request: Request;
+  /** Set by the request ID middleware, which every request passes first. */
+  readonly context: { readonly requestId: string };
+}
+
+/** Forwards the route's request to API_URL and returns the API's answer. */
+export async function forwardRoute({ request, context }: ForwardRouteContext): Promise<Response> {
+  const config = serverConfig();
+  return forwardToApi(request, {
+    apiUrl: config.apiUrl,
+    timeoutMs: config.apiTimeoutMs,
+    requestId: context.requestId,
+    // The address of whoever connected to this server.
+    clientAddress: getRequestIP(),
+  });
+}

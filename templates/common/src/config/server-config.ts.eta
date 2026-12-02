@@ -1,0 +1,89 @@
+// Configuration only the web server may read. Importing this file from code
+// that runs in the browser fails `pnpm build`<% if (it.isHeavy) { %> (the `server-only` import)<% } else { %> (Start's import protection)<% } %>,
+// so these values can never reach the bundle.
+//
+// They are read when the server starts, not when the app is built, so one
+// build runs against any API: `pnpm build` needs none of them.
+<% if (it.isHeavy) { -%>
+import "server-only";
+<% } else { -%>
+import "@tanstack/react-start/server-only";
+<% } -%>
+
+import { z } from "zod";
+
+const httpUrl = z.url({ protocol: /^https?$/ });
+
+// APP_ORIGIN has a default only in development, where it is the dev server.
+function serverConfigSchema(isProduction: boolean): z.ZodType<RawServerConfig> {
+  return z.object({
+    /** Where `/api/…` and `/health/ready` are forwarded, and server code calls. */
+    API_URL: httpUrl,
+    /** This app's own origin; writes from any other origin are refused. */
+    APP_ORIGIN: isProduction ? httpUrl : httpUrl.default("http://localhost:3000"),
+    /** How long the forwarder waits for the API. */
+    API_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  });
+}
+
+interface RawServerConfig {
+  API_URL: string;
+  APP_ORIGIN: string;
+  API_TIMEOUT_MS: number;
+}
+
+/** The server's configuration. */
+export interface ServerConfig {
+  readonly apiUrl: string;
+  /** Scheme, host and port only. */
+  readonly appOrigin: string;
+  readonly apiTimeoutMs: number;
+}
+
+/** Raised when a variable is missing or invalid; its message names each one. */
+export class ServerConfigError extends Error {
+  override readonly name = "ServerConfigError";
+}
+
+/** The configuration read from [env], or a `ServerConfigError` naming what is wrong. */
+export function readServerConfig(env: Readonly<Record<string, string | undefined>>): ServerConfig {
+  // Read from [env] rather than when this file loads, so the production
+  // server can declare production before it checks.
+  const parsed = serverConfigSchema(env.NODE_ENV === "production").safeParse(env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map(
+      (issue) =>
+        `${issue.path.join(".")} is ${env[String(issue.path[0])] === undefined ? "missing" : "not valid"}`,
+    );
+    throw new ServerConfigError(
+      `The server cannot start: ${problems.join("; ")}. Set each one in the environment (see .env.example).`,
+    );
+  }
+  return {
+    apiUrl: parsed.data.API_URL.replace(/\/+$/, ""),
+    appOrigin: new URL(parsed.data.APP_ORIGIN).origin,
+    apiTimeoutMs: parsed.data.API_TIMEOUT_MS,
+  };
+}
+
+let cachedConfig: ServerConfig | undefined;
+
+/** The configuration the server runs with, read from the environment once. */
+export function serverConfig(): ServerConfig {
+  cachedConfig ??= readServerConfig(process.env);
+  return cachedConfig;
+}
+
+/**
+ * Stops the server with a message when the configuration is wrong. Called as
+ * the server starts, so a bad deploy fails at once instead of on the first
+ * request.
+ */
+export function exitOnInvalidServerConfig(): void {
+  try {
+    serverConfig();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}

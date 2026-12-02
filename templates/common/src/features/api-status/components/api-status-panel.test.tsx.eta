@@ -1,0 +1,154 @@
+import { screen, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+
+import { renderWithProviders } from "@/testing/render";
+import { server } from "@/testing/server";
+
+import { ApiStatusPanel } from "./api-status-panel";
+
+/** Answers the readiness check with [answer], counting the calls. */
+function answerReadiness(answer: () => Response): { calls: number } {
+  const counter = { calls: 0 };
+  server.use(
+    http.get("/health/ready", () => {
+      counter.calls += 1;
+      return answer();
+    }),
+  );
+  return counter;
+}
+
+describe("the API status panel", () => {
+  it("shows a loading state while it waits", () => {
+    answerReadiness(() => HttpResponse.json({ status: "ok" }));
+
+    renderWithProviders(<ApiStatusPanel />);
+
+    expect(screen.getByLabelText("Checking the API")).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("shows Ready for 200 ok", async () => {
+    answerReadiness(() => HttpResponse.json({ status: "ok", database: "ok" }));
+
+    renderWithProviders(<ApiStatusPanel />);
+
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
+  });
+
+  it("shows Not ready with each failing dependency for a 503, and never retries it", async () => {
+    const readiness = answerReadiness(() =>
+      HttpResponse.json({ status: "unavailable", database: "unreachable" }, { status: 503 }),
+    );
+
+    renderWithProviders(<ApiStatusPanel />);
+
+    expect(await screen.findByText("Not ready")).toBeInTheDocument();
+    expect(screen.getByText("database")).toBeInTheDocument();
+    expect(screen.getByText(/unreachable/)).toBeInTheDocument();
+    expect(readiness.calls).toBe(1);
+  });
+
+  it("shows Not available for 404", async () => {
+    answerReadiness(() => HttpResponse.json({ detail: "Not Found" }, { status: 404 }));
+
+    renderWithProviders(<ApiStatusPanel />);
+
+    expect(await screen.findByText("Not available")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a network error", (): Response => HttpResponse.error()],
+    ["a 500", (): Response => HttpResponse.json({ detail: "boom" }, { status: 500 })],
+    ["an HTML 502", (): Response => new HttpResponse("<html>Bad gateway</html>", { status: 502 })],
+    ["a 200 with an unexpected body", (): Response => HttpResponse.json(["not", "a", "status"])],
+  ])("shows Unreachable with the request ID for %s", async (_, answer) => {
+    answerReadiness(answer);
+
+    renderWithProviders(<ApiStatusPanel />);
+
+    expect(await screen.findByText("Unreachable", {}, { timeout: 5_000 })).toBeInTheDocument();
+    expect(screen.getByText(/^[0-9a-f]{32}$/)).toBeInTheDocument();
+  });
+
+  describe("checking again", () => {
+    const THIRTY_SECONDS = 30_000;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    /** Renders the panel against a ready API and waits for the first check. */
+    async function renderChecked(): Promise<{ calls: number }> {
+      const readiness = answerReadiness(() => HttpResponse.json({ status: "ok" }));
+      renderWithProviders(<ApiStatusPanel />);
+      expect(await screen.findByText("Ready")).toBeInTheDocument();
+      expect(readiness.calls).toBe(1);
+      return readiness;
+    }
+
+    function setTabVisible(isVisible: boolean): void {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue(
+        isVisible ? "visible" : "hidden",
+      );
+      window.dispatchEvent(new Event("visibilitychange"));
+    }
+
+    function setOnline(isOnline: boolean): void {
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(isOnline);
+      window.dispatchEvent(new Event(isOnline ? "online" : "offline"));
+    }
+
+    it("every 30 seconds", async () => {
+      const readiness = await renderChecked();
+
+      await vi.advanceTimersByTimeAsync(THIRTY_SECONDS);
+
+      await waitFor(() => {
+        expect(readiness.calls).toBe(2);
+      });
+    });
+
+    it("when the tab is shown again after a while hidden", async () => {
+      const readiness = await renderChecked();
+      setTabVisible(false);
+      await vi.advanceTimersByTimeAsync(2 * THIRTY_SECONDS);
+      expect(readiness.calls).toBe(1);
+
+      setTabVisible(true);
+
+      await waitFor(() => {
+        expect(readiness.calls).toBe(2);
+      });
+    });
+
+    it("when the connection comes back after a while offline", async () => {
+      const readiness = await renderChecked();
+      // Hidden, so no 30-second check is waiting to resume once online.
+      setTabVisible(false);
+      setOnline(false);
+      await vi.advanceTimersByTimeAsync(2 * THIRTY_SECONDS);
+      expect(readiness.calls).toBe(1);
+
+      setOnline(true);
+
+      await waitFor(() => {
+        expect(readiness.calls).toBe(2);
+      });
+    });
+  });
+
+  it("shows You're offline when the browser is offline", () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    answerReadiness(() => HttpResponse.json({ status: "ok" }));
+
+    renderWithProviders(<ApiStatusPanel />);
+
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+});

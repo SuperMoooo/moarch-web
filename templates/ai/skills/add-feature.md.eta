@@ -1,0 +1,55 @@
+---
+name: <%= it.skill.name %>
+description: <%= it.literal(it.skill.description) %>
+---
+
+# Add a feature
+
+A feature is one business area (orders, invoices, reports): its pages, its
+API hooks and its tests, in `src/features/<name>/`. Every rule in `AGENTS.md`
+applies; this is the procedure.
+
+## 1. Get the API's description current
+
+```bash
+pnpm api:pull       # fetch ${API_URL}/openapi.json into openapi.json
+pnpm api:generate   # regenerate src/lib/api/generated
+```
+
+The operations for the feature are the ones tagged with its name
+(`order-items` matches the tag `Order Items`).
+
+## 2. Let moarch-web write the skeleton
+
+```bash
+pnpm dlx moarch-web create feature <name>
+```
+
+It writes the route, `src/features/<name>/` with a page and its test, an `api/`
+file with a query hook per GET and a mutation per write (when operations
+matched), an MSW handler, and a navigation link. Read what it printed: an
+operation it could not name is skipped with a warning.
+
+## 3. Build the feature inside its folder
+
+- Pages and parts go in `components/`; hooks that call the API in `api/`,
+  wrapping the generated functions with `callSdk` so failures are `ApiError`s.
+- Show every state: loading (a `Skeleton`), empty, error (with the request ID
+  from the `ApiError`), and the data.
+- Anything another feature also needs moves to `src/components` or `src/lib`;
+  features never import each other.
+- Writes use a mutation and invalidate the queries they change.
+
+## 4. Test it
+
+Component tests in the feature, with the API answered by the feature's MSW
+handler in `src/testing/handlers/<name>.ts`; override it with `server.use(...)`
+for the error and empty cases. See `write-tests`.
+
+## Done when
+
+```bash
+pnpm check
+```
+
+passes.

@@ -1,0 +1,15 @@
+// The plain UI kit: shadcn/ui's names, props and classes, without Radix, so a
+// project can add shadcn/ui later and keep every import.
+import { cn } from "@/lib/cn";
+
+function Skeleton({ className, ...props }: React.ComponentProps<"div">): React.ReactElement {
+  return (
+    <div
+      data-slot="skeleton"
+      className={cn("animate-pulse rounded-md bg-accent", className)}
+      {...props}
+    />
+  );
+}
+
+export { Skeleton };

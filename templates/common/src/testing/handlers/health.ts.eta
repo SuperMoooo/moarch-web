@@ -1,0 +1,7 @@
+// What the API answers in tests unless a test says otherwise: a ready API.
+import { HttpResponse, http, type HttpHandler } from "msw";
+
+/** The readiness check, answering that every dependency is up. */
+export const healthHandlers: HttpHandler[] = [
+  http.get("/health/ready", () => HttpResponse.json({ status: "ok", database: "ok" })),
+];

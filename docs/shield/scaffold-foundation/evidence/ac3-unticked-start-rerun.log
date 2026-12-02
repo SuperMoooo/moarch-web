@@ -1,0 +1,10 @@
+
+ RUN  v5.1.2 C:/Mo/projects/tools/moarch-web
+
+ ✓ |scaffold| tests/scaffold/unticked.test.ts > a project with every option unticked on start > passes check and build (AC3) 54544ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:34:28
+   Duration  54.96s (tests 100%)
+

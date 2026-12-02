@@ -1,0 +1,49 @@
+// `pnpm api:check`: fails when src/lib/api/generated is not exactly what
+// openapi.json generates, so a hand edit, or a forgotten `pnpm api:generate`
+// after `pnpm api:pull`, is caught in CI. The folder is left as it was.
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+
+import { createClient } from "@hey-api/openapi-ts";
+
+import config from "../openapi-ts.config.ts";
+
+const GENERATED = "src/lib/api/generated";
+
+function readFolder(folder: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      const path = join(entry.parentPath, entry.name);
+      files.set(relative(folder, path).replaceAll("\\", "/"), readFileSync(path, "utf8"));
+    }
+  }
+  return files;
+}
+
+function writeFolder(folder: string, files: ReadonlyMap<string, string>): void {
+  rmSync(folder, { recursive: true, force: true });
+  for (const [path, content] of files) {
+    const target = join(folder, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+}
+
+const committed = readFolder(GENERATED);
+// defineConfig may return the config itself or a promise of it.
+const userConfig = await config;
+await createClient({ ...userConfig, logs: { level: "silent" } });
+const generated = readFolder(GENERATED);
+writeFolder(GENERATED, committed);
+
+const paths = new Set([...committed.keys(), ...generated.keys()]);
+const differing = [...paths].filter((path) => committed.get(path) !== generated.get(path)).sort();
+if (differing.length > 0) {
+  console.error(
+    `${GENERATED} is not what openapi.json generates:\n  ${differing.join("\n  ")}\n` +
+      "Run `pnpm api:generate`, and never edit the generated files by hand.",
+  );
+  process.exit(1);
+}
+console.log(`${GENERATED} matches openapi.json.`);

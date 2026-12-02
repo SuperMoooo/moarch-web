@@ -1,0 +1,101 @@
+$ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
+$ tsc --noEmit
+$ eslint . --max-warnings 0
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ vitest run --project fast
+
+ RUN  v5.1.2 C:/Mo/projects/tools/moarch-web
+
+ ❯ |fast| tests/planted-commands.test.ts (2 tests | 1 failed) 7698ms
+   ❯ commands moarch-web starts inside a project folder (2)
+     × never runs a pnpm planted in the project doctor checks 5397ms
+ ❯ |fast| tests/planted-commands-through-shims.test.ts (1 test | 1 failed) 5080ms
+   ❯ commands moarch-web starts through a cmd-shim (1)
+     × never runs a node planted in the project through a pnpm installed with npm 5076ms
+ ❯ |fast| tests/init.test.ts (29 tests | 1 failed) 18843ms
+   ❯ init --no-install (AC5, AC13) (3)
+     × writes byte-identical files when run twice with the same answers 7722ms
+ ❯ |fast| tests/create-feature.test.ts (37 tests | 1 failed) 30221ms
+   ❯ create feature orders (AC25) (6)
+     × wraps each generated function: a query per read, a mutation per write 5150ms
+ ❯ |fast| tests/update.test.ts (22 tests | 1 failed) 34979ms
+   ❯ update (AC29) (18)
+     × finds a project initialised in a fresh GitHub repository up to date 5280ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |fast| tests/create-feature.test.ts > create feature orders (AC25) > wraps each generated function: a query per read, a mutation per write
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/create-feature.test.ts:109:3
+    107|   });
+    108|
+    109|   it("wraps each generated function: a query per read, a mutation per …
+       |   ^
+    110|     const root = await project("vite");
+    111|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |fast| tests/init.test.ts > init --no-install (AC5, AC13) > writes byte-identical files when run twice with the same answers
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/init.test.ts:121:3
+    119|   });
+    120|
+    121|   it("writes byte-identical files when run twice with the same answers…
+       |   ^
+    122|     const first = emptyFolder();
+    123|     const second = emptyFolder();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |fast| tests/planted-commands-through-shims.test.ts > commands moarch-web starts through a cmd-shim > never runs a node planted in the project through a pnpm installed with npm
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/planted-commands-through-shims.test.ts:82:41
+     80|
+     81| describe("commands moarch-web starts through a cmd-shim", { tags: ["se…
+     82|   it.runIf(process.platform === "win32")(
+       |                                         ^
+     83|     "never runs a node planted in the project through a pnpm installed…
+     84|     async () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |fast| tests/planted-commands.test.ts > commands moarch-web starts inside a project folder > never runs a pnpm planted in the project doctor checks
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/planted-commands.test.ts:54:3
+     52|   });
+     53|
+     54|   it("never runs a pnpm planted in the project doctor checks", async (…
+       |   ^
+     55|     const folder = clonedRepository();
+     56|     await runInit(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |fast| tests/update.test.ts > update (AC29) > finds a project initialised in a fresh GitHub repository up to date
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/update.test.ts:102:3
+    100|   });
+    101|
+    102|   it("finds a project initialised in a fresh GitHub repository up to d…
+       |   ^
+    103|     const cwd = mkdtempSync(join(tmpdir(), "moarch-web-update-"));
+    104|     const root = join(cwd, "shop");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  5 failed | 21 passed (26)
+      Tests  5 failed | 362 passed (367)
+   Start at  16:38:37
+   Duration  38.23s (tests 93%, import 5%, transform 2%)
+
+[ELIFECYCLE] Test failed. See above for more details.
+[ELIFECYCLE] Command failed with exit code 1.

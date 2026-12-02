@@ -1,0 +1,35 @@
+---
+name: <%= it.skill.name %>
+description: <%= it.literal(it.skill.description) %>
+---
+
+# Explain how it works
+
+Teach with this project's own code as the example.
+
+1. **Start from what the person does**: a page load, a click, a form sent.
+2. **Follow it through the files in the order they run**, naming each file and
+   the lines that matter. A page load here goes:
+<% if (it.isHeavy) { -%>
+   `src/proxy.ts` (request ID, headers, Origin check) → `src/app/layout.tsx` →
+   the route's `page.tsx` → the feature's component → its `api/` hook →
+   `src/lib/api/client.ts` → `transport.ts` → `/api/…` →
+   `src/app/api/[...path]/route.ts` → the API.
+<% } else if (it.isMedium) { -%>
+   `src/start.ts` (request ID, headers, Origin check) → `src/router.tsx` →
+   `src/routes/__root.tsx` → the route → the feature's component → its `api/`
+   hook → `src/lib/api/client.ts` → `transport.ts` → `/api/…` →
+   `src/routes/api/$.ts` → the API.
+<% } else { -%>
+   `src/main.tsx` → `src/router.tsx` → `src/routes/__root.tsx` → the route →
+   the feature's component → its `api/` hook → `src/lib/api/client.ts` →
+   `transport.ts` → `/api/…` → the dev server or nginx → the API.
+<% } -%>
+3. **Name each concept** the code relies on (a TanStack Query cache key, a
+   React effect, a Zod schema) in one plain sentence, with a link to its
+   official docs.
+4. **End with a way to see it happen**: a page to open, a test to run
+   (`pnpm test -- <file>`), a log line to watch.
+
+Keep it to what was asked; offer to go deeper rather than explaining
+everything at once.

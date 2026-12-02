@@ -1,0 +1,37 @@
+import { act } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+
+import { LocalTime } from "./local-time";
+
+describe("LocalTime", () => {
+  const iso = "2026-01-01T12:00:00Z";
+
+  it("renders the ISO time on the server", () => {
+    const html = renderToString(<LocalTime iso={iso} />);
+
+    expect(html).toBe(`<time dateTime="${iso}">${iso}</time>`);
+  });
+
+  it("shows the browser's local time after hydration, with no hydration warning", async () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<LocalTime iso={iso} />);
+    document.body.append(container);
+    const consoleError = vi.spyOn(console, "error");
+    const recoverableErrors: unknown[] = [];
+
+    await act(async () => {
+      hydrateRoot(container, <LocalTime iso={iso} />, {
+        onRecoverableError: (error) => recoverableErrors.push(error),
+      });
+      await Promise.resolve();
+    });
+
+    const time = container.querySelector("time");
+    expect(time?.getAttribute("dateTime")).toBe(iso);
+    expect(time?.textContent).toBe(new Date(iso).toLocaleString());
+    expect(recoverableErrors).toEqual([]);
+    expect(consoleError).not.toHaveBeenCalled();
+    container.remove();
+  });
+});

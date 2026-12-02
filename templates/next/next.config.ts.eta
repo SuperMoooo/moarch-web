@@ -1,0 +1,43 @@
+// Next's configuration. The security headers, the request ID and the Origin
+// check live in src/proxy.ts and src/server/forward-route.ts.
+import { execFileSync } from "node:child_process";
+
+import type { NextConfig } from "next";
+
+import { parsePublicConfig } from "./src/config/public-config.ts";
+
+// Fails the build on a bad public value, before anyone loads the app.
+parsePublicConfig(process.env);
+
+/** The git commit being built, or undefined outside a repository (a Docker build). */
+function gitCommit(): string | undefined {
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+      encoding: "utf8",
+      // A repository with no commit yet prints an error; that is a normal case.
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Names this build. A tab still running an older one notices the change on
+ * its next navigation and loads the new version: DEPLOYMENT_ID when the
+ * deploy sets it, otherwise the git commit, otherwise the build time.
+ */
+function deploymentId(): string {
+  const fromEnvironment = process.env.DEPLOYMENT_ID;
+  if (fromEnvironment !== undefined && fromEnvironment !== "") {
+    return fromEnvironment;
+  }
+  return gitCommit() ?? new Date().toISOString().replace(/\D/g, "");
+}
+
+const nextConfig: NextConfig = {
+  deploymentId: deploymentId(),
+  poweredByHeader: false,
+};
+
+export default nextConfig;

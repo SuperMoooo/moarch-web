@@ -1,0 +1,31 @@
+// The router: the route tree that `pnpm routes` generates from src/routes,
+// plus what every route shares (the query client, the error and not-found
+// pages).
+import type { QueryClient } from "@tanstack/react-query";
+import { createRouter } from "@tanstack/react-router";
+
+import { NotFoundPage } from "@/components/errors/not-found-page";
+import { RouteErrorPage } from "@/components/errors/route-error-page";
+
+import { routeTree } from "./routeTree.gen";
+
+/** The app's router, typed by its routes so links and params are checked. */
+export type AppRouter = ReturnType<typeof createRouter<typeof routeTree>>;
+
+/** A router whose routes share [queryClient]. */
+export function createAppRouter(queryClient: QueryClient): AppRouter {
+  return createRouter({
+    routeTree,
+    context: { queryClient },
+    defaultPreload: "intent",
+    defaultErrorComponent: RouteErrorPage,
+    defaultNotFoundComponent: NotFoundPage,
+    scrollRestoration: true,
+  });
+}
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: AppRouter;
+  }
+}

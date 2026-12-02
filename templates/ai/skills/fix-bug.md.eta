@@ -1,0 +1,43 @@
+---
+name: <%= it.skill.name %>
+description: <%= it.literal(it.skill.description) %>
+---
+
+# Fix a bug, reproduced first
+
+Never change code to fix a bug you have not seen fail.
+
+## 1. Find where the symptom comes from
+
+| Symptom                         | Look first in                                                                                |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| A page shows the error page     | the reference on the page is the request ID: find it in the API's logs                       |
+| Data missing or wrong           | the feature's `api/` hook, then the generated types in `src/lib/api/generated`               |
+| `unexpected_response`           | the API's answer no longer matches `openapi.json`: `pnpm api:pull && pnpm api:generate`      |
+| A call repeated                 | something retries besides the client: TanStack Query's retry must stay off                   |
+| Works in dev, not in production | the forwarding rules (`src/server/forwarding.ts`) or a server-only value read in the browser |
+| A layout broken right to left   | a physical class (`ml-`, `left-`) the lint missed in a computed string                       |
+
+## 2. Reproduce it with a test
+
+Write the smallest test that fails because of the bug: a component test with
+the API answered by an MSW handler (`server.use(...)`), or a unit test of the
+function. Run it and watch it fail for the reason you expect.
+
+## 3. Fix the cause where it belongs
+
+No `try/catch` that hides the error, and no special case for the one input in
+the report.
+
+## 4. Prove it
+
+The new test passes, the whole suite passes, and the test stays. Say what the
+cause was in one sentence, apart from what the symptom was.
+
+## Done when
+
+```bash
+pnpm check
+```
+
+passes.

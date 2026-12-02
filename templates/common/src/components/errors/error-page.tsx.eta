@@ -1,0 +1,38 @@
+// What a person sees when something breaks: a plain message and, when there
+// is one, a reference to quote to support. Never the error's own message or
+// stack, which can hold server details.
+import type { ReactElement } from "react";
+
+interface ErrorPageProps {
+  /** A request ID or error digest that ties this page to the logs. */
+  readonly reference?: string | undefined;
+  /** Whether the failure is the connection being down. */
+  readonly isOffline?: boolean;
+}
+
+/** The page shown for any error a route throws. */
+export function ErrorPage({ reference, isOffline = false }: ErrorPageProps): ReactElement {
+  if (isOffline) {
+    return (
+      <section className="mx-auto flex max-w-xl flex-col gap-3 py-16">
+        <h1 className="text-2xl font-semibold">You&apos;re offline</h1>
+        <p className="text-muted-foreground">
+          The page will load again when the connection comes back.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section className="mx-auto flex max-w-xl flex-col gap-3 py-16" role="alert">
+      <h1 className="text-2xl font-semibold">Something went wrong</h1>
+      <p className="text-muted-foreground">
+        Try again in a moment. If it keeps happening, let us know.
+      </p>
+      {reference === undefined || reference === "" ? null : (
+        <p className="text-sm text-muted-foreground">
+          Reference: <code className="font-mono text-foreground">{reference}</code>
+        </p>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,11 @@
+// Forwards every `/api/…` call to API_URL, by the rules in
+// src/server/forwarding.ts.
+import { forwardRoute } from "@/server/forward-route";
+
+export const GET = forwardRoute;
+export const HEAD = forwardRoute;
+export const POST = forwardRoute;
+export const PUT = forwardRoute;
+export const PATCH = forwardRoute;
+export const DELETE = forwardRoute;
+export const OPTIONS = forwardRoute;

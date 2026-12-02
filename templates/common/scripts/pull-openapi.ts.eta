@@ -1,0 +1,30 @@
+// `pnpm api:pull`: fetches the API's description, `${API_URL}/openapi.json`,
+// into openapi.json. API_URL comes from .env. Then run `pnpm api:generate`.
+import { writeFileSync } from "node:fs";
+
+function readApiUrl(): string {
+  try {
+    process.loadEnvFile(".env");
+  } catch {
+    // No .env: API_URL may still come from the environment.
+  }
+  const apiUrl = process.env.API_URL;
+  if (apiUrl === undefined || apiUrl === "") {
+    throw new Error("API_URL is not set. Add it to .env (see .env.example).");
+  }
+  return apiUrl.replace(/\/+$/, "");
+}
+
+const source = `${readApiUrl()}/openapi.json`;
+const response = await fetch(source);
+if (!response.ok) {
+  throw new Error(`${source} answered ${String(response.status)}.`);
+}
+const description: unknown = await response.json();
+const isOpenApi =
+  typeof description === "object" && description !== null && "openapi" in description;
+if (!isOpenApi) {
+  throw new Error(`${source} is not an OpenAPI description.`);
+}
+writeFileSync("openapi.json", `${JSON.stringify(description, null, 2)}\n`);
+console.log(`openapi.json updated from ${source}. Next: pnpm api:generate`);

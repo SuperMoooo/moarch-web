@@ -1,0 +1,63 @@
+// The request middleware every request passes through, in the order
+// src/start.ts lists it: a request ID, the security headers with a new nonce,
+// the Origin check, then the session slot the sign-in trip fills.
+//
+// src/start.ts is loaded in the browser too; Start removes each `.server()`
+// body there, with the server-only imports it used.
+import { createMiddleware } from "@tanstack/react-start";
+
+import { serverConfig } from "@/config/server-config";
+
+import { requestIdFor } from "./forwarding";
+import {
+  REQUEST_ID_HEADER,
+  forbiddenOriginResponse,
+  isAllowedOrigin,
+  keepPagesOutOfSharedCaches,
+  newNonce,
+  setSecurityHeaders,
+} from "./request-guards";
+
+const isDevelopment = process.env.NODE_ENV !== "production";
+
+/**
+ * Gives the request an ID: the browser's when it is well formed, otherwise a
+ * new one. The forwarder sends it to the API and the answer carries it back,
+ * so a person can quote it and it is found in the API's logs.
+ */
+export const requestIdMiddleware = createMiddleware().server(async ({ request, next }) => {
+  const requestId = requestIdFor(request.headers.get(REQUEST_ID_HEADER));
+  const result = await next({ context: { requestId } });
+  result.response.headers.set(REQUEST_ID_HEADER, requestId);
+  return result;
+});
+
+/**
+ * Puts the security headers on the answer, with a nonce new to this response,
+ * and keeps a page with that nonce out of shared caches.
+ * The router reads the nonce from the context and stamps it on every script
+ * it renders (src/router.tsx).
+ */
+export const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => {
+  const nonce = newNonce();
+  const result = await next({ context: { nonce } });
+  setSecurityHeaders(result.response.headers, nonce, isDevelopment);
+  keepPagesOutOfSharedCaches(result.response.headers);
+  return result;
+});
+
+/** Refuses a write whose Origin is not APP_ORIGIN, before anything else sees it. */
+export const originCheckMiddleware = createMiddleware()
+  .middleware([requestIdMiddleware])
+  .server(async ({ request, context, next }) => {
+    if (!isAllowedOrigin(request, serverConfig().appOrigin)) {
+      return forbiddenOriginResponse(context.requestId);
+    }
+    return next();
+  });
+
+/** Where the signed-in user is read from the request, once the sign-in trip adds it. */
+export const sessionMiddleware = createMiddleware().server(({ next }) => {
+  // moarch:session
+  return next();
+});

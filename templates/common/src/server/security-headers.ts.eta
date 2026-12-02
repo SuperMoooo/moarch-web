@@ -1,0 +1,42 @@
+// The security headers every response carries (ADR 0005), as one table the
+// dev server, the web server and the nginx template all follow.
+
+/** Builds the Content-Security-Policy. [scriptSources] are added to `script-src`. */
+export function contentSecurityPolicy(options: {
+  readonly scriptSources: readonly string[];
+  readonly isDevelopment: boolean;
+}): string {
+  const scriptSources = ["'self'", ...options.scriptSources];
+  const connectSources = ["'self'"];
+  if (options.isDevelopment) {
+    // Hot reload talks to the dev server over a WebSocket.
+    connectSources.push("ws:");
+  }
+  const directives = [
+    "default-src 'self'",
+    `script-src ${scriptSources.join(" ")}`,
+    // React's style attributes and Radix's positioning set inline styles; no
+    // script can run from a style, so this does not weaken script-src.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    `connect-src ${connectSources.join(" ")}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ];
+  if (!options.isDevelopment) {
+    directives.push("upgrade-insecure-requests");
+  }
+  return directives.join("; ");
+}
+
+/** The headers beside the CSP, the same everywhere. */
+export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "X-Frame-Options": "DENY",
+};

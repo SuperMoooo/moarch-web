@@ -1,0 +1,80 @@
+import { isChunkLoadError } from "./chunk-reload";
+
+// Each test loads the module afresh, as a reload would.
+async function freshRecovery(): Promise<typeof import("./chunk-reload")> {
+  vi.resetModules();
+  return import("./chunk-reload");
+}
+
+function stubReload(): { reloads: number } {
+  const counter = { reloads: 0 };
+  // jsdom cannot reload; the module only ever calls location.reload().
+  const location = {
+    reload: (): void => {
+      counter.reloads += 1;
+    },
+  } as unknown as Location;
+  vi.spyOn(window, "location", "get").mockReturnValue(location);
+  return counter;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("a failed code load after a deploy", () => {
+  it("is recognised by the messages browsers and bundlers give it", () => {
+    expect(
+      isChunkLoadError(new TypeError("Failed to fetch dynamically imported module: /x.js")),
+    ).toBe(true);
+    const nextChunkError = new Error("Loading chunk 123 failed.");
+    nextChunkError.name = "ChunkLoadError";
+    expect(isChunkLoadError(nextChunkError)).toBe(true);
+    expect(isChunkLoadError(new Error("Cannot read properties of undefined"))).toBe(false);
+  });
+
+  it("reloads the page once", async () => {
+    const page = stubReload();
+    const { recoverFromChunkLoadFailure } = await freshRecovery();
+
+    expect(recoverFromChunkLoadFailure()).toBe("reloading");
+    expect(page.reloads).toBe(1);
+  });
+
+  it("shows the error page when it fails again within 10 seconds", async () => {
+    vi.useFakeTimers();
+    const page = stubReload();
+    (await freshRecovery()).recoverFromChunkLoadFailure();
+
+    vi.advanceTimersByTime(9_000);
+    const { recoverFromChunkLoadFailure } = await freshRecovery();
+
+    expect(recoverFromChunkLoadFailure()).toBe("show-error");
+    expect(page.reloads).toBe(1);
+  });
+
+  it("reloads again once 10 seconds have passed", async () => {
+    vi.useFakeTimers();
+    const page = stubReload();
+    (await freshRecovery()).recoverFromChunkLoadFailure();
+
+    vi.advanceTimersByTime(11_000);
+    const { recoverFromChunkLoadFailure } = await freshRecovery();
+
+    expect(recoverFromChunkLoadFailure()).toBe("reloading");
+    expect(page.reloads).toBe(2);
+  });
+
+  it("waits for the connection while offline, then reloads", async () => {
+    const page = stubReload();
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const { recoverFromChunkLoadFailure } = await freshRecovery();
+
+    expect(recoverFromChunkLoadFailure()).toBe("waiting-for-connection");
+    expect(page.reloads).toBe(0);
+
+    window.dispatchEvent(new Event("online"));
+    expect(page.reloads).toBe(1);
+  });
+});

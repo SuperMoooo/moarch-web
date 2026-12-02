@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: pnpm check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+
+  scaffold:
+    name: scaffold suite (${{ matrix.framework }}, ${{ matrix.os }})
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, framework: vite }
+          - { os: ubuntu-latest, framework: start }
+          - { os: ubuntu-latest, framework: next }
+          - { os: windows-latest, framework: vite }
+    runs-on: ${{ matrix.os }}
+    env:
+      MOARCH_WEB_SCAFFOLD_FRAMEWORK: ${{ matrix.framework }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # Chromium's system libraries. Each generated project installs the
+      # browser itself, at its own Playwright's version.
+      - run: pnpm dlx playwright@1.65.1 install-deps chromium
+        if: runner.os == 'Linux'
+      - run: pnpm test:scaffold

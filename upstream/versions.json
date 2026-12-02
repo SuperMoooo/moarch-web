@@ -1,0 +1,6 @@
+{
+  "create-vite": "9.4.0",
+  "@tanstack/cli": "0.72.16",
+  "create-next-app": "16.4.6",
+  "shadcn": "4.23.1"
+}

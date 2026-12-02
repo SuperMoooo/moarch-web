@@ -1,0 +1,51 @@
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+<% if (it.isHeavy) { -%>
+    "types": ["node", "vitest/globals", "@testing-library/jest-dom/vitest"],
+    "plugins": [{ "name": "next" }],
+    "allowJs": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "incremental": true,
+<% } else { -%>
+    "types": ["node", "vite/client", "vitest/globals", "@testing-library/jest-dom/vitest"],
+<% } -%>
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+<% if (it.has.ai) { -%>
+    "checkJs": true,
+<% } -%>
+    "paths": { "@/*": ["./src/*"] }
+  },
+<% if (it.isHeavy) { -%>
+  "include": [
+    "next-env.d.ts",
+    "src",
+    "scripts",
+    "e2e",
+    "*.config.ts",
+    "postcss.config.mjs",
+    "server.ts",
+<% if (it.has.ai) { -%>
+    ".claude/hooks",
+<% } -%>
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+<% } else { -%>
+  "include": ["src", "scripts", "e2e", "*.config.ts"<% if (it.isMedium) { %>, "server.ts"<% } %><% if (it.has.ai) { %>, ".claude/hooks"<% } %>]
+<% } -%>
+}

@@ -1,0 +1,125 @@
+// The one error type every API call fails with, whatever the API answered.
+//
+// The API speaks moarch-py's contract, `{"error": {"code", "message"}}`, but
+// FastAPI's own validation errors and `HTTPException`s still answer with
+// `{"detail": ...}`, and a proxy in front of it can answer with an HTML page.
+// Each becomes an `ApiError` with a `code` the UI can switch on and the
+// request ID a user can quote.
+
+import { z } from "zod";
+
+/** A field's name (`email`, `address.city`) → what is wrong with it. */
+export type FieldErrors = Readonly<Record<string, string>>;
+
+/** Why a call to the API failed. */
+export class ApiError extends Error {
+  override readonly name = "ApiError";
+  /** The HTTP status, or 0 when the API never answered. */
+  readonly status: number;
+  /** `not_found`, `validation_error`, `network_error`, `timeout`… */
+  readonly code: string;
+  /** The ID that ties this failure to the API's logs. */
+  readonly requestId: string;
+  /** For a validation error, each field's problem. */
+  readonly fieldErrors: FieldErrors | undefined;
+
+  constructor(details: {
+    status: number;
+    code: string;
+    message: string;
+    requestId: string;
+    fieldErrors?: FieldErrors;
+  }) {
+    super(details.message);
+    this.status = details.status;
+    this.code = details.code;
+    this.requestId = details.requestId;
+    this.fieldErrors = details.fieldErrors;
+  }
+}
+
+/** Whether [error] is an `ApiError`. */
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof ApiError;
+}
+
+const moarchPyError = z.object({
+  error: z.object({ code: z.string(), message: z.string() }),
+});
+
+const fastApiDetail = z.object({ detail: z.string() });
+
+const fastApiValidationError = z.object({
+  detail: z
+    .array(z.object({ loc: z.array(z.union([z.string(), z.number()])), msg: z.string() }))
+    .min(1),
+});
+
+// FastAPI starts each `loc` with where the value came from; the field's own
+// name is what follows (`["body", "address", "city"]` → `address.city`).
+const LOCATION_PREFIXES: ReadonlySet<string> = new Set([
+  "body",
+  "query",
+  "path",
+  "header",
+  "cookie",
+]);
+
+function fieldName(location: readonly (string | number)[]): string {
+  const [first, ...rest] = location;
+  const parts = typeof first === "string" && LOCATION_PREFIXES.has(first) ? rest : location;
+  return parts.length === 0 ? "request" : parts.join(".");
+}
+
+/** The error for a call the API answered with a failure [status] and [body]. */
+export function apiErrorFromResponse(status: number, body: unknown, requestId: string): ApiError {
+  const moarchPy = moarchPyError.safeParse(body);
+  if (moarchPy.success) {
+    const { code, message } = moarchPy.data.error;
+    return new ApiError({ status, code, message, requestId });
+  }
+  const validation = fastApiValidationError.safeParse(body);
+  if (status === 422 && validation.success) {
+    const problems = validation.data.detail;
+    const fieldErrors = Object.fromEntries(
+      problems.map((problem) => [fieldName(problem.loc), problem.msg]),
+    );
+    const message = problems[0]?.msg ?? "The request is not valid.";
+    return new ApiError({ status, code: "validation_error", message, requestId, fieldErrors });
+  }
+  const detail = fastApiDetail.safeParse(body);
+  if (detail.success) {
+    return new ApiError({ status, code: `http_${status}`, message: detail.data.detail, requestId });
+  }
+  return unexpectedResponse(status, requestId);
+}
+
+/** The error for an answer that is not JSON, or does not match its schema. */
+export function unexpectedResponse(status: number, requestId: string): ApiError {
+  return new ApiError({
+    status,
+    code: "unexpected_response",
+    message: "The API answered in a way this app does not understand.",
+    requestId,
+  });
+}
+
+/** The error for a call that never got an answer. */
+export function networkError(requestId: string): ApiError {
+  return new ApiError({
+    status: 0,
+    code: "network_error",
+    message: "Could not reach the API.",
+    requestId,
+  });
+}
+
+/** The error for a call the API did not answer in time. */
+export function timeoutError(requestId: string): ApiError {
+  return new ApiError({
+    status: 0,
+    code: "timeout",
+    message: "The API took too long to answer.",
+    requestId,
+  });
+}

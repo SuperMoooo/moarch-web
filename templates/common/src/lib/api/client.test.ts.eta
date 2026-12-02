@@ -1,0 +1,320 @@
+import { HttpResponse, delay, http } from "msw";
+import { z } from "zod";
+
+import { server } from "@/testing/server";
+import { createQueryClient } from "@/lib/query-client";
+
+import { ApiError } from "./api-error";
+import { callApi, callSdk, requestApi } from "./client";
+import { IDEMPOTENCY_KEY_HEADER, REQUEST_ID_HEADER, apiFetch } from "./transport";
+
+const anything = z.unknown();
+
+/** Answers [path] with each of [answers] in turn, recording every request it saw. */
+function answerInTurn(
+  method: "get" | "post",
+  path: string,
+  answers: readonly (() => Response)[],
+): Request[] {
+  const seen: Request[] = [];
+  server.use(
+    http[method](path, ({ request }) => {
+      seen.push(request.clone());
+      const answer = answers[Math.min(seen.length - 1, answers.length - 1)];
+      return answer === undefined ? HttpResponse.error() : answer();
+    }),
+  );
+  return seen;
+}
+
+async function failureOf(call: Promise<unknown>): Promise<ApiError> {
+  try {
+    await call;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error("The call succeeded, but a failure was expected.");
+}
+
+const unavailable = (): Response => HttpResponse.json({ status: "busy" }, { status: 503 });
+const badGateway = (): Response => new HttpResponse("<html>502</html>", { status: 502 });
+const created = (): Response => HttpResponse.json({ id: 1 }, { status: 201 });
+
+describe("the retry policy", () => {
+  it("keeps one request ID across a call's retries", async () => {
+    const seen = answerInTurn("get", "/api/v1/orders", [
+      unavailable,
+      unavailable,
+      (): Response => HttpResponse.json([]),
+    ]);
+
+    await callApi({ path: "/api/v1/orders" }, anything);
+
+    expect(seen).toHaveLength(3);
+    const ids = new Set(seen.map((request) => request.headers.get(REQUEST_ID_HEADER)));
+    expect(ids.size).toBe(1);
+    expect([...ids][0]).toMatch(/^[A-Za-z0-9._-]{1,128}$/);
+  });
+
+  it("retries a GET answered 503 twice, then fails", async () => {
+    const seen = answerInTurn("get", "/api/v1/orders", [unavailable]);
+
+    const error = await failureOf(callApi({ path: "/api/v1/orders" }, anything));
+
+    expect(seen).toHaveLength(3);
+    expect(error.status).toBe(503);
+  });
+
+  it("sends the same idempotency key on both retries of one write", async () => {
+    const seen = answerInTurn("post", "/api/v1/orders", [badGateway, badGateway, created]);
+
+    await callApi({ method: "POST", path: "/api/v1/orders", body: { item: 1 } }, anything);
+
+    expect(seen).toHaveLength(3);
+    const keys = new Set(seen.map((request) => request.headers.get(IDEMPOTENCY_KEY_HEADER)));
+    expect(keys.size).toBe(1);
+    expect([...keys][0]).toBeTruthy();
+  });
+
+  it("sends a different idempotency key for each separate write", async () => {
+    const seen = answerInTurn("post", "/api/v1/orders", [created]);
+
+    await callApi({ method: "POST", path: "/api/v1/orders", body: {} }, anything);
+    await callApi({ method: "POST", path: "/api/v1/orders", body: {} }, anything);
+
+    const keys = seen.map((request) => request.headers.get(IDEMPOTENCY_KEY_HEADER));
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  it("never retries a write sent without an idempotency key", async () => {
+    const seen = answerInTurn("post", "/api/v1/orders", [unavailable]);
+
+    await failureOf(
+      callApi({ method: "POST", path: "/api/v1/orders", body: {}, idempotent: false }, anything),
+    );
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.headers.has(IDEMPOTENCY_KEY_HEADER)).toBe(false);
+  });
+
+  it("retries a network error", async () => {
+    const seen = answerInTurn("get", "/api/v1/orders", [
+      (): Response => HttpResponse.error(),
+      (): Response => HttpResponse.json([]),
+    ]);
+
+    await callApi({ path: "/api/v1/orders" }, anything);
+
+    expect(seen).toHaveLength(2);
+  });
+
+  it("leaves TanStack Query's own retry off", () => {
+    const defaults = createQueryClient().getDefaultOptions();
+
+    expect(defaults.queries?.retry).toBe(false);
+    expect(defaults.mutations?.retry).toBe(false);
+  });
+});
+
+describe("errors", () => {
+  it("reads moarch-py's error shape", async () => {
+    answerInTurn("get", "/api/v1/orders/9", [
+      (): Response =>
+        HttpResponse.json(
+          { error: { code: "not_found", message: "Order 9 does not exist." } },
+          { status: 404, headers: { [REQUEST_ID_HEADER]: "from-the-api" } },
+        ),
+    ]);
+
+    const error = await failureOf(callApi({ path: "/api/v1/orders/9" }, anything));
+
+    expect(error).toMatchObject({
+      status: 404,
+      code: "not_found",
+      message: "Order 9 does not exist.",
+      requestId: "from-the-api",
+    });
+  });
+
+  it("reads FastAPI's detail string as http_<status>", async () => {
+    answerInTurn("get", "/api/v1/nothing", [
+      (): Response => HttpResponse.json({ detail: "Not Found" }, { status: 404 }),
+    ]);
+
+    const error = await failureOf(callApi({ path: "/api/v1/nothing" }, anything));
+
+    expect(error).toMatchObject({ code: "http_404", message: "Not Found" });
+    expect(error.requestId).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it("reads FastAPI's validation errors field by field", async () => {
+    answerInTurn("post", "/api/v1/orders", [
+      (): Response =>
+        HttpResponse.json(
+          {
+            detail: [
+              { loc: ["body", "email"], msg: "value is not a valid email address", type: "x" },
+              { loc: ["body", "quantity"], msg: "Input should be greater than 0", type: "y" },
+            ],
+          },
+          { status: 422 },
+        ),
+    ]);
+
+    const error = await failureOf(
+      callApi({ method: "POST", path: "/api/v1/orders", body: {} }, anything),
+    );
+
+    expect(error).toMatchObject({
+      code: "validation_error",
+      message: "value is not a valid email address",
+      fieldErrors: {
+        email: "value is not a valid email address",
+        quantity: "Input should be greater than 0",
+      },
+    });
+  });
+
+  it("reads an HTML page as an unexpected response", async () => {
+    answerInTurn("get", "/api/v1/orders", [
+      (): Response => new HttpResponse("<html>oops</html>", { status: 500 }),
+    ]);
+
+    const error = await failureOf(callApi({ path: "/api/v1/orders" }, anything));
+
+    expect(error).toMatchObject({ status: 500, code: "unexpected_response" });
+  });
+
+  it("reads a body that fails the schema as an unexpected response", async () => {
+    answerInTurn("get", "/api/v1/orders", [(): Response => HttpResponse.json({ surprise: true })]);
+
+    const error = await failureOf(
+      callApi({ path: "/api/v1/orders" }, z.array(z.object({ id: z.number() }))),
+    );
+
+    expect(error).toMatchObject({ status: 200, code: "unexpected_response" });
+  });
+
+  it("reports no answer as a network error, after the retries", async () => {
+    const seen = answerInTurn("get", "/api/v1/orders", [(): Response => HttpResponse.error()]);
+
+    const error = await failureOf(callApi({ path: "/api/v1/orders" }, anything));
+
+    expect(seen).toHaveLength(3);
+    expect(error).toMatchObject({ status: 0, code: "network_error" });
+    expect(error.requestId).toBe(seen[0]?.headers.get(REQUEST_ID_HEADER));
+  });
+
+  it("reports a slow answer as a timeout", async () => {
+    server.use(
+      http.get("/api/v1/slow", async () => {
+        await delay(1_000);
+        return HttpResponse.json([]);
+      }),
+    );
+
+    const error = await failureOf(callApi({ path: "/api/v1/slow", timeoutMs: 50 }, anything));
+
+    expect(error).toMatchObject({ code: "timeout" });
+  });
+
+  it("reports an answer whose body stalls past the timeout as a timeout, with its request ID", async () => {
+    // A stand-in for fetch, not MSW: MSW's socket layer trips an assertion in
+    // Node's fetch when a mocked body is aborted. Like the real fetch, the
+    // body errors with the signal's reason once the call gives up.
+    const seen: Request[] = [];
+    vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
+      seen.push(request);
+      const body = new ReadableStream<Uint8Array>({
+        start(controller): void {
+          // The headers and the first bytes arrive; the rest never does.
+          controller.enqueue(new TextEncoder().encode("[1,"));
+          request.signal.addEventListener("abort", () => {
+            controller.error(request.signal.reason);
+          });
+        },
+      });
+      return Promise.resolve(
+        new Response(body, { headers: { "Content-Type": "application/json" } }),
+      );
+    });
+
+    try {
+      const error = await failureOf(callApi({ path: "/api/v1/stalled", timeoutMs: 50 }, anything));
+
+      expect(error).toMatchObject({ code: "timeout" });
+      expect(error.requestId).toBe(seen[0]?.headers.get(REQUEST_ID_HEADER));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("the answer the generated client reads", () => {
+  it("keeps every header the API sent, which tells the client how to read the body", async () => {
+    server.use(
+      http.get("/api/v1/orders", () =>
+        HttpResponse.json([], { headers: { "X-Total-Count": "0" } }),
+      ),
+    );
+
+    const response = await apiFetch(new URL("/api/v1/orders", window.location.origin));
+
+    expect(response.headers.get("Content-Type")).toBe("application/json");
+    expect(response.headers.get("X-Total-Count")).toBe("0");
+    expect(response.headers.get(REQUEST_ID_HEADER)).toMatch(/^[0-9a-f]{32}$/);
+  });
+});
+
+describe("calling a generated client function", () => {
+  const response = (status: number, headers: Record<string, string> = {}): Response =>
+    new Response(null, { status, headers });
+
+  it("returns its data", async () => {
+    await expect(
+      callSdk(() => Promise.resolve({ data: [1], response: response(200) })),
+    ).resolves.toEqual([1]);
+  });
+
+  it("maps a failure answer through the error table", async () => {
+    const error = await failureOf(
+      callSdk(() =>
+        Promise.resolve({
+          error: { error: { code: "conflict", message: "Taken." } },
+          response: response(409, { [REQUEST_ID_HEADER]: "abc" }),
+        }),
+      ),
+    );
+
+    expect(error).toMatchObject({ status: 409, code: "conflict", requestId: "abc" });
+  });
+
+  it("maps a schema mismatch on a successful answer to an unexpected response", async () => {
+    const error = await failureOf(
+      callSdk(() => Promise.resolve({ error: new z.ZodError([]), response: response(200) })),
+    );
+
+    expect(error.code).toBe("unexpected_response");
+  });
+
+  it("keeps an ApiError from the transport as it is", async () => {
+    const timeout = new ApiError({ status: 0, code: "timeout", message: "slow", requestId: "r" });
+
+    await expect(callSdk(() => Promise.resolve({ error: timeout }))).rejects.toBe(timeout);
+  });
+});
+
+describe("calling by path", () => {
+  it("returns a status listed as an answer without retrying it", async () => {
+    const seen = answerInTurn("get", "/health/ready", [unavailable]);
+
+    const answer = await requestApi({ path: "/health/ready", answerStatuses: [503] });
+
+    expect(seen).toHaveLength(1);
+    expect(answer).toMatchObject({ status: 503, body: { status: "busy" } });
+  });
+});

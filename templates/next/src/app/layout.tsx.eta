@@ -1,0 +1,32 @@
+// The HTML document around every page, with the app shell inside it.
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import type { ReactElement, ReactNode } from "react";
+
+import { AppShell } from "@/components/layout/app-shell";
+import { publicConfig } from "@/config/public-config";
+
+import { Providers } from "./providers";
+import "../styles.css";
+
+export const metadata: Metadata = { title: publicConfig().appName };
+
+interface RootLayoutProps {
+  readonly children: ReactNode;
+}
+
+/** The layout every page renders inside. */
+export default async function RootLayout({ children }: RootLayoutProps): Promise<ReactElement> {
+  // Every page renders per request, so each response carries its own CSP
+  // nonce; a page built ahead of time would share one (docs/SECURITY.md).
+  await connection();
+  return (
+    <html lang="en" dir="ltr">
+      <body>
+        <Providers>
+          <AppShell>{children}</AppShell>
+        </Providers>
+      </body>
+    </html>
+  );
+}

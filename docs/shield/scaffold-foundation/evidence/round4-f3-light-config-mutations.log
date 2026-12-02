@@ -1,0 +1,12 @@
+tests/light-image-config.test.ts (17 tests), run against each template mutation in turn
+(templates restored afterwards; sha256sum -c: both OK).
+
+V3 always on asset Cache-Control                -> Tests  1 failed | 16 passed (17)
+V4 drop proxy_ssl_verify                        -> Tests  2 failed | 15 passed (17)
+V4 drop proxy_ssl_server_name                   -> Tests  2 failed | 15 passed (17)
+V4 depth 1                                      -> Tests  2 failed | 15 passed (17)
+V17 retry on timeout (error timeout)            -> Tests  2 failed | 15 passed (17)
+V17 directive removed (nginx default)           -> Tests  2 failed | 15 passed (17)
+U17 drop API_URL character check                -> Tests  2 failed | 15 passed (17)
+U17 drop API_TIMEOUT_MS > 0 check               -> Tests  2 failed | 15 passed (17)
+Unmutated, three runs                           -> Tests  17 passed (17), x3

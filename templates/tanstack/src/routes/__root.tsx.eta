@@ -1,0 +1,65 @@
+// The root route: the app shell around every page.
+import type { QueryClient } from "@tanstack/react-query";
+<% if (it.isMedium) { -%>
+import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
+import type { ReactElement, ReactNode } from "react";
+
+import { AppShell } from "@/components/layout/app-shell";
+import { publicConfig } from "@/config/public-config";
+
+import stylesUrl from "../styles.css?url";
+<% } else { -%>
+import { Outlet, createRootRouteWithContext } from "@tanstack/react-router";
+import type { ReactElement } from "react";
+
+import { AppShell } from "@/components/layout/app-shell";
+<% } -%>
+
+/** What every route can read from its context. */
+export interface RouterContext {
+  readonly queryClient: QueryClient;
+}
+<% if (it.isMedium) { -%>
+
+interface DocumentProps {
+  readonly children: ReactNode;
+}
+
+/** The HTML document the server renders around every page, error and not-found page included. */
+function Document({ children }: DocumentProps): ReactElement {
+  return (
+    <html lang="en" dir="ltr">
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+<% } -%>
+
+function RootLayout(): ReactElement {
+  return (
+    <AppShell>
+      <Outlet />
+    </AppShell>
+  );
+}
+
+export const Route = createRootRouteWithContext<RouterContext>()({
+<% if (it.isMedium) { -%>
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: publicConfig().appName },
+    ],
+    links: [{ rel: "stylesheet", href: stylesUrl }],
+  }),
+  shellComponent: Document,
+<% } -%>
+  component: RootLayout,
+});

@@ -1,0 +1,23 @@
+EDITH round 3, 2026-12-02. F2 (Vision's V17): a timed-out GET when the API host has several addresses.
+Image: moarch-web-scaffold-light-desktop, built from this checkout's templates by tests/scaffold/docker-desktop.test.ts.
+Inside the container, `getent ahosts host.docker.internal` gives 192.168.65.254 and fdc4:f303:9324::254.
+Stub on the host: answers every request after 5 s. API_URL=http://host.docker.internal:18999, API_TIMEOUT_MS=1000.
+Red check: the second container rendered a copy of the template with the directive put back to nginx's
+default (NGINX_ENVSUBST_TEMPLATE_DIR=/tmp/templates); the repo's templates were not changed.
+
+== as built (proxy_next_upstream error)
+        proxy_next_upstream error;
+{"error":{"code":"api_timeout","message":"The API did not answer in time."}}
+status=504 time=1.007239s
+[error] upstream timed out (110: Operation timed out) while reading response header from upstream
+
+== old default restored in this container only (error timeout)
+        proxy_next_upstream error timeout;
+{"error":{"code":"api_unreachable","message":"The API could not be reached."}}
+status=502 time=1.006446s
+[error] upstream timed out (110: Operation timed out) while reading response header from upstream
+[error] connect() to [fdc4:f303:9324::254]:18999 failed (101: Network unreachable) while connecting to upstream
+
+Test that holds it: tests/scaffold/docker-desktop.test.ts > with an API_URL whose host name has several
+addresses > "answers a GET the API is too slow for with 504 api_timeout, without trying the next address"
+(green in round3-ac18-ac19-light-docker-desktop.log; its status assertion is the one the old directive fails).

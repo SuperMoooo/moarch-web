@@ -1,0 +1,155 @@
+// The project's lint rules: what "done" means alongside the typecheck, for
+// people, agents and CI alike (`pnpm lint`, run by `pnpm check`).
+import { dirname, relative, resolve } from "node:path";
+
+import javascript from "@eslint/js";
+<% if (it.isHeavy) { -%>
+import nextPlugin from "@next/eslint-plugin-next";
+<% } -%>
+import type { Rule } from "eslint";
+import prettierCompatible from "eslint-config-prettier";
+import reactHooks from "eslint-plugin-react-hooks";
+import { defineConfig } from "eslint/config";
+import typescript from "typescript-eslint";
+
+// Shared code: what any feature may use, and which therefore never depends on one.
+const SHARED_FOLDERS = /^src\/(components|lib|config|testing)\//;
+const FEATURE_FOLDER = /^src\/features\/([^/]+)(\/|$)/;
+
+/** The project-relative path [source] points at, or undefined for a package. */
+function importedPath(source: string, importer: string, root: string): string | undefined {
+  if (source.startsWith("@/")) {
+    return `src/${source.slice(2)}`;
+  }
+  if (source.startsWith(".")) {
+    return relative(root, resolve(dirname(importer), source)).replaceAll("\\", "/");
+  }
+  return undefined;
+}
+
+// Features never import each other, and shared code never imports a feature,
+// so a feature can be changed or deleted without breaking another.
+const featureBoundaries: Rule.RuleModule = {
+  meta: {
+    type: "problem",
+    docs: { description: "Keep features independent of each other and of shared code." },
+    schema: [],
+  },
+  create(context: Rule.RuleContext): Rule.RuleListener {
+    const root = context.cwd;
+    const importer = relative(root, context.filename).replaceAll("\\", "/");
+    const importerFeature = FEATURE_FOLDER.exec(importer)?.[1];
+    const isShared = SHARED_FOLDERS.test(importer);
+
+    function check(node: Rule.Node, source: unknown): void {
+      if (typeof source !== "string") {
+        return;
+      }
+      const target = importedPath(source, context.filename, root);
+      const targetFeature = target === undefined ? undefined : FEATURE_FOLDER.exec(target)?.[1];
+      if (targetFeature === undefined) {
+        return;
+      }
+      if (importerFeature !== undefined && importerFeature !== targetFeature) {
+        context.report({
+          node,
+          message: `The ${importerFeature} feature imports the ${targetFeature} feature. Features never import each other: move what both need to src/components or src/lib.`,
+        });
+      } else if (isShared) {
+        context.report({
+          node,
+          message: `Shared code imports the ${targetFeature} feature. Shared code never imports a feature; pass what it needs in from the route.`,
+        });
+      }
+    }
+
+    return {
+      ImportDeclaration: (node): void => {
+        check(node, node.source.value);
+      },
+      ExportNamedDeclaration: (node): void => {
+        check(node, node.source?.value);
+      },
+      ExportAllDeclaration: (node): void => {
+        check(node, node.source.value);
+      },
+      ImportExpression: (node): void => {
+        check(node, node.source.type === "Literal" ? node.source.value : undefined);
+      },
+    };
+  },
+};
+
+// Tailwind classes that name a physical side (`ml-4`, `text-left`, `rounded-r`).
+// Their logical twins (`ms-4`, `text-start`, `rounded-e`) also work right to left.
+const PHYSICAL_CLASS =
+  "(^|\\s|:)!?-?((ml|mr|pl|pr|left|right|scroll-ml|scroll-mr|scroll-pl|scroll-pr|rounded-tl|rounded-tr|rounded-bl|rounded-br)-|(border-l|border-r|rounded-l|rounded-r)(-|\\s|$)|(text-left|text-right|float-left|float-right|clear-left|clear-right)(\\s|$))";
+const PHYSICAL_CLASS_MESSAGE =
+  "Use the direction-neutral class (ms-/me-, ps-/pe-, start-/end-, text-start/text-end, rounded-s/rounded-e, border-s/border-e), so the layout also works right to left.";
+
+export default defineConfig(
+  {
+    ignores: [
+      "dist/",
+      "coverage/",
+      "playwright-report/",
+      "test-results/",
+      "src/lib/api/generated/",
+<% if (it.isHeavy) { -%>
+      ".next/",
+      "next-env.d.ts",
+<% } else { -%>
+      "src/routeTree.gen.ts",
+<% } -%>
+<% if (it.isMedium) { -%>
+      ".tanstack/",
+<% } -%>
+    ],
+  },
+  javascript.configs.recommended,
+  typescript.configs.strictTypeChecked,
+  typescript.configs.stylisticTypeChecked,
+  reactHooks.configs.flat["recommended-latest"],
+<% if (it.isHeavy) { -%>
+  nextPlugin.configs["core-web-vitals"],
+<% } -%>
+  {
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    plugins: { project: { rules: { "feature-boundaries": featureBoundaries } } },
+    rules: {
+      "project/feature-boundaries": "error",
+      "@typescript-eslint/no-explicit-any": "error",
+      // Every function says what it returns; a callback typed by the place it
+      // is passed to (`items.map((item) => …)`) already does.
+      "@typescript-eslint/explicit-function-return-type": [
+        "error",
+        { allowExpressions: false, allowTypedFunctionExpressions: true },
+      ],
+      "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message:
+            "dangerouslySetInnerHTML injects HTML a script can hide in. Render the text as React children instead.",
+        },
+        { selector: `Literal[value=/${PHYSICAL_CLASS}/]`, message: PHYSICAL_CLASS_MESSAGE },
+        {
+          selector: `TemplateElement[value.raw=/${PHYSICAL_CLASS}/]`,
+          message: PHYSICAL_CLASS_MESSAGE,
+        },
+      ],
+    },
+  },
+  {
+    // The agent hook is plain JavaScript, so Node runs it with no build step,
+    // and cannot write a return type: its JSDoc `@returns` declares each one,
+    // and `tsc` checks them (checkJs). Only this file: any other module keeps
+    // the rule.
+    files: [".claude/hooks/format-edited-file.mjs"],
+    rules: { "@typescript-eslint/explicit-function-return-type": "off" },
+  },
+  prettierCompatible,
+);

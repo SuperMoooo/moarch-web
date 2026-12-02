@@ -1,0 +1,141 @@
+<%
+const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+const securityHeaders = (indent) => [
+  `add_header Content-Security-Policy "${csp}" always;`,
+  `add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;`,
+  `add_header X-Content-Type-Options "nosniff" always;`,
+  `add_header Referrer-Policy "strict-origin-when-cross-origin" always;`,
+  `add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;`,
+  `add_header X-Frame-Options "DENY" always;`,
+].map((line) => indent + line).join("\n");
+const failure = (status, code, message) => [
+  `        default_type application/json;`,
+  `        add_header X-Request-ID $forwarded_request_id always;`,
+  securityHeaders("        "),
+  `        return ${status} '{"error":{"code":"${code}","message":"${message}"}}';`,
+].join("\n");
+// A path that climbs: a `.` or `..` segment, its dots and slashes in any
+// spelling (%2e, %2f), or a backslash or NUL, raw or encoded. nginx would
+// resolve it, and /api/..%2fx would quietly become /x. An encoded slash or dot
+// inside a segment (/api/v1/files/a%2Fb) is for the API to read: the same rule
+// as forwardTarget in src/server/forwarding.ts, which medium and heavy use.
+const climbingPath = String.raw`((/|%2f)(\.|%2e){1,2}(/|%2f|\?|$)|%5c|\x5c|%00)`;
+const forwardToApi = [
+  "        # nginx resolved the path to reach this location, but the API gets the",
+  "        # one the browser sent, so that one may not climb either.",
+  `        if ($request_uri ~* "^[^?]*${climbingPath}") {`,
+  "            return 400;",
+  "        }",
+  "        # Only the allowlisted headers pass (src/server/forwarding.ts);",
+  "        # Cookie and Authorization wait for sign-in.",
+  "        proxy_pass_request_headers off;",
+  "        proxy_set_header Host $proxy_host;",
+  "        proxy_set_header Content-Type $http_content_type;",
+  "        proxy_set_header Accept $http_accept;",
+  "        proxy_set_header Accept-Language $http_accept_language;",
+  "        proxy_set_header If-None-Match $http_if_none_match;",
+  "        proxy_set_header If-Modified-Since $http_if_modified_since;",
+  "        proxy_set_header Idempotency-Key $http_idempotency_key;",
+  "        proxy_set_header X-Request-ID $forwarded_request_id;",
+  "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;",
+  "        proxy_set_header X-Forwarded-Proto $scheme;",
+  "        proxy_set_header X-Forwarded-Host $host;",
+  "        proxy_hide_header Set-Cookie;",
+  "        proxy_http_version 1.1;",
+  "        proxy_connect_timeout ${API_TIMEOUT_MS}ms;",
+  "        proxy_send_timeout ${API_TIMEOUT_MS}ms;",
+  "        proxy_read_timeout ${API_TIMEOUT_MS}ms;",
+  "        # The API's next address is tried only when a connection failed; a",
+  "        # request that timed out is answered 504 at once, never resent.",
+  "        proxy_next_upstream error;",
+  "        # For an https API_URL: name the host in the handshake (SNI) and check",
+  "        # its certificate against the image's trusted authorities; nginx does",
+  "        # neither by default. Depth 3: a leaf, two intermediates and a root.",
+  "        proxy_ssl_server_name on;",
+  "        proxy_ssl_verify on;",
+  "        proxy_ssl_verify_depth 3;",
+  "        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;",
+  "        # No path after API_URL: nginx passes the request's own path and",
+  "        # query, already checked above, to the API's origin.",
+  "        proxy_pass ${API_URL};",
+].join("\n");
+-%>
+# Serves the built app, and forwards /api/… and exactly /health/ready to the
+# API. The nginx image renders this file when the container starts, putting in
+# API_URL and API_TIMEOUT_MS from the environment (docker-entrypoint.d checks
+# them first). The rules match src/server/forwarding.ts.
+
+# A request ID the API will keep: the browser's when it is well formed
+# (moarch-py's rule), otherwise one nginx makes.
+map $http_x_request_id $forwarded_request_id {
+    "~^[A-Za-z0-9._-]{1,128}$" $http_x_request_id;
+    default $request_id;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+    client_max_body_size 10m;
+
+    # The security headers. An add_header inside a location replaces these,
+    # so every location that adds one of its own repeats them all.
+<%~ securityHeaders("    ") %>
+
+    # A path sent to /api/ or /health/ready that climbs with `..` or `.`, in
+    # any spelling, is refused before nginx resolves it into another location.
+    # Other paths are the app's, so /files/a%2Fb reaches it as in dev.
+    if ($request_uri ~* "^/(api|health/ready)(/[^?]*)?<%~ climbingPath %>") {
+        return 400;
+    }
+
+    error_page 400 = @bad_path;
+    error_page 413 = @payload_too_large;
+    error_page 502 = @api_unreachable;
+    error_page 504 = @api_timeout;
+
+    location = /index.html {
+        add_header Cache-Control "no-cache" always;
+<%~ securityHeaders("        ") %>
+    }
+
+    # Built files have a content hash in their name and never change. A
+    # missing one is a 404, never the app, so a stale tab sees it and reloads.
+    location /assets/ {
+        try_files $uri =404;
+        # No `always`: only a file that was found is cached; a missing one's
+        # 404 must not be kept for a year by a CDN during a rolling deploy.
+        add_header Cache-Control "public, max-age=31536000, immutable";
+<%~ securityHeaders("        ") %>
+    }
+
+    location /api/ {
+<%~ forwardToApi %>
+    }
+
+    location = /health/ready {
+<%~ forwardToApi %>
+    }
+
+    # Every other path is the app, which shows its own not-found page.
+    location / {
+        try_files $uri /index.html;
+    }
+
+    location @bad_path {
+<%~ failure(400, "bad_path", "This path cannot be forwarded to the API.") %>
+    }
+
+    location @payload_too_large {
+<%~ failure(413, "payload_too_large", "The request body is larger than 10 MB.") %>
+    }
+
+    location @api_unreachable {
+<%~ failure(502, "api_unreachable", "The API could not be reached.") %>
+    }
+
+    location @api_timeout {
+<%~ failure(504, "api_timeout", "The API did not answer in time.") %>
+    }
+}

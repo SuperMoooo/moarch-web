@@ -1,0 +1,60 @@
+$ vitest run --project scaffold --reporter=verbose
+
+ RUN  v5.1.2 C:/Mo/projects/tools/moarch-web
+
+ ✓ |scaffold| tests/scaffold/unticked.test.ts > a project with every option unticked on next > passes check and build (AC3) 100497ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > records every catalog file's hash, and none for what is generated later (AC10) 2428ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > formats and lint-fixes a file the agent just edited (AC31's hook) 13290ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > api:check passes on a fresh client and fails once a generated file is edited (AC32) 4375ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > api:pull writes the API's /openapi.json into openapi.json (AC32) 958ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > pnpm lint fails on an `any` (AC22) 11087ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > pnpm lint fails on dangerouslySetInnerHTML (AC22) 9221ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > pnpm lint fails on one feature importing another (AC22) 9347ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > pnpm lint fails on a shared component importing a feature (AC22) 9238ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > pnpm lint fails on an `ml-4` class (AC22) 10750ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > pnpm lint fails on an exported function with no return type (AC22) 11618ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > pnpm lint fails on a private function with no return type (AC22) 11008ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > pnpm lint accepts a callback typed by where it is passed (AC22) 11367ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > a project made with --all on next > passes check, builds with no API_URL, and passes e2e with the browser fixtures (AC2, AC21, AC23, AC24) 91694ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > puts the security headers on every kind of response, with a new nonce each time (AC19) 190ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > forwards /api/… and /health/ready, and nothing else (AC17) 44ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > refuses /api/../x with 400, and sends nothing outside /api/ (AC17) 7ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > refuses /api/%2e%2e/x with 400, and sends nothing outside /api/ (AC17) 6ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > refuses /api/..%2fx with 400, and sends nothing outside /api/ (AC17) 5ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > drops Cookie and unknown headers, and appends the client to X-Forwarded-For (AC17) 15ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > answers an 11 MB body with 413 in the error shape, chunked: false (AC17) 38ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > answers an 11 MB body with 413 in the error shape, chunked: true (AC17) 72ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > answers an API slower than API_TIMEOUT_MS with 504 api_timeout (AC17) 1018ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > refuses a write from another site with 403 forbidden_origin (AC20) 9ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > refuses a write with no Origin with 403 forbidden_origin (AC20) 10ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > refuses a write with Origin null with 403 forbidden_origin (AC20) 12ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > refuses a write from another site, claiming its host with 403 forbidden_origin (AC20) 7ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > forwards a write from the app (AC20) 12ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > forwards a write from the app, with a forwarded host (AC20) 11ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > answers a stopped API with 502 api_unreachable, then reaches a new API_URL with no rebuild (AC17) 2161ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > refuses to start without API_URL, naming it (AC21) 1816ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > the next production server > fails the build when a browser component imports the server-only config (AC21) 4686ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > create feature on next > writes the orders feature from the API description, which then passes check and build (AC25) 55819ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > create feature on next > shows the example order in the feature's own test (AC25) 4359ms
+ ✓ |scaffold| tests/scaffold/project.test.ts > create feature on next > writes a page with no api/ folder for a feature no operation is tagged with (AC26) 36264ms
+ ✓ |scaffold| tests/scaffold/doctor.test.ts > doctor on next > init with the registry unreachable keeps every file and points at doctor --fix (AC11) 1739ms
+ ✓ |scaffold| tests/scaffold/doctor.test.ts > doctor on next > doctor --fix finishes the setup, and then the project passes its check (AC11) 61335ms
+ ✓ |scaffold| tests/scaffold/doctor.test.ts > doctor on next > --fix restores the client and a removed package, and leaves a deleted anchor listed (AC30) 12118ms
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > puts the security headers on every kind of response (AC19)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > serves index.html as no-cache, and a missing asset as a 404, never the app (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > forwards /api/… and /health/ready, and nothing else (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > refuses /api/../x with 400, and sends nothing outside /api/ (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > refuses /api/%2e%2e/x with 400, and sends nothing outside /api/ (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > refuses /api/..%2fx with 400, and sends nothing outside /api/ (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > drops Cookie and unknown headers, and appends the client to X-Forwarded-For (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > answers an 11 MB body with 413 in the error shape, chunked: false (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > answers an 11 MB body with 413 in the error shape, chunked: true (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > answers an API slower than API_TIMEOUT_MS with 504 api_timeout (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > answers a stopped API with 502 api_unreachable (AC18)
+ ↓ |scaffold| tests/scaffold/docker.test.ts > the light Docker image > refuses to start without API_URL, naming it (AC18)
+
+ Test Files  3 passed | 1 skipped (4)
+      Tests  38 passed | 12 skipped (50)
+   Start at  16:25:45
+   Duration  504.93s (tests 100%)
+

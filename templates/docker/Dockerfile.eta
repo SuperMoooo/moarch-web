@@ -1,0 +1,84 @@
+# syntax=docker/dockerfile:1
+<% if (it.isLight) { -%>
+# Builds the app, then serves it with nginx, which also forwards /api/… and
+# /health/ready to API_URL and sets the security headers (nginx.conf.template).
+<% } else if (it.isMedium) { -%>
+# Builds the app, then runs its server on Node. API_URL and APP_ORIGIN are read
+# when the server starts, so one image runs against any API.
+<% } else { -%>
+# Builds the app, then runs it on Node through server.ts. API_URL and
+# APP_ORIGIN are read when the server starts, so one image runs against any API.
+<% } -%>
+
+FROM node:<%= it.versions.node %>-alpine AS build
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY . .
+<% if (it.isHeavy) { -%>
+# Names this deploy, so a tab running an older one reloads (next.config.ts).
+ARG DEPLOYMENT_ID
+ENV DEPLOYMENT_ID=$DEPLOYMENT_ID
+ENV NEXT_TELEMETRY_DISABLED=1
+<% } -%>
+RUN pnpm build
+
+<% if (it.isLight) { -%>
+FROM nginxinc/nginx-unprivileged:1.29-alpine
+# Only these two are put into the nginx template; nginx's own $variables stay.
+ENV NGINX_ENVSUBST_FILTER="^(API_URL|API_TIMEOUT_MS)$"
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+# nginx's entrypoint sources only executable .envsh files and skips the rest
+# with a log line, and a Linux or macOS checkout gives this file mode 0644.
+COPY --chmod=0755 docker-entrypoint.d/10-check-api-url.envsh /docker-entrypoint.d/10-check-api-url.envsh
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 8080
+# Asks for the app, not the API, so the app is never marked down because the API is.
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
+<% } else if (it.isMedium) { -%>
+FROM node:<%= it.versions.node %>-alpine AS production-dependencies
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --prod
+
+FROM node:<%= it.versions.node %>-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3000
+COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+# server.ts and the files it reads run as they are: Node strips the types.
+COPY --chown=node:node package.json server.ts ./
+COPY --chown=node:node src/config/server-config.ts ./src/config/
+COPY --chown=node:node src/server/security-headers.ts src/server/forwarding.ts ./src/server/
+USER node
+EXPOSE 3000
+# Asks for the app, not the API, so the app is never marked down because the API is.
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1
+CMD ["node", "server.ts"]
+<% } else { -%>
+FROM node:<%= it.versions.node %>-alpine AS production-dependencies
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --prod
+
+FROM node:<%= it.versions.node %>-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=3000
+COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/.next ./.next
+# server.ts and the files it reads run as they are: Node strips the types.
+COPY --chown=node:node package.json next.config.ts server.ts ./
+COPY --chown=node:node src/config/public-config.ts ./src/config/
+COPY --chown=node:node src/server/security-headers.ts src/server/forwarding.ts ./src/server/
+USER node
+EXPOSE 3000
+# Asks for the app, not the API, so the app is never marked down because the API is.
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1
+CMD ["node", "server.ts"]
+<% } -%>

@@ -1,0 +1,154 @@
+// The rules for forwarding a browser's call to the API (ADR 0006).
+//
+// The browser only ever calls its own origin; `/api/…` and exactly
+// `/health/ready` are passed on to `API_URL`. These rules decide what may pass:
+// the path (never out of `/api/`, never to another host), the headers (an
+// allowlist; cookies and authorization wait for sign-in), the request ID, and
+// the user's address for the API's rate limit. Every forwarder uses them: the
+// dev server, and the web server or nginx in production.
+
+/** The only request headers passed on to the API. */
+export const FORWARDED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
+  "content-type",
+  "content-length",
+  "accept",
+  "accept-language",
+  "if-none-match",
+  "if-modified-since",
+  "x-request-id",
+  "idempotency-key",
+]);
+
+/** Headers that describe one connection, never passed across a proxy (RFC 9110 §7.6.1). */
+export const HOP_BY_HOP_HEADERS: ReadonlySet<string> = new Set([
+  "connection",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "proxy-connection",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+
+/** The largest request body passed on: 10 MB. */
+export const MAX_FORWARDED_BODY_BYTES = 10 * 1024 * 1024;
+
+/** moarch-py's rule for a request ID it keeps; any other is replaced. */
+const WELL_FORMED_REQUEST_ID = /^[A-Za-z0-9._-]{1,128}$/;
+
+/** A forwarding failure, answered in moarch-py's error shape. */
+export interface ForwardingFailure {
+  readonly status: number;
+  readonly code: string;
+  readonly message: string;
+}
+
+export const BAD_PATH: ForwardingFailure = {
+  status: 400,
+  code: "bad_path",
+  message: "This path cannot be forwarded to the API.",
+};
+export const PAYLOAD_TOO_LARGE: ForwardingFailure = {
+  status: 413,
+  code: "payload_too_large",
+  message: "The request body is larger than 10 MB.",
+};
+export const API_UNREACHABLE: ForwardingFailure = {
+  status: 502,
+  code: "api_unreachable",
+  message: "The API could not be reached.",
+};
+export const API_TIMEOUT: ForwardingFailure = {
+  status: 504,
+  code: "api_timeout",
+  message: "The API did not answer in time.",
+};
+
+/** The JSON body of a forwarding failure. */
+export function failureBody(failure: ForwardingFailure): string {
+  return JSON.stringify({ error: { code: failure.code, message: failure.message } });
+}
+
+function hasUnsafeSegment(decodedPath: string): boolean {
+  return decodedPath.split("/").some((segment) => segment === "." || segment === "..");
+}
+
+/**
+ * The URL to forward [pathAndQuery] to, or undefined when it may not be
+ * forwarded (the caller answers 400). The path must start with `/api/` or be
+ * exactly `/health/ready`, and must not climb out of it with `..` in any
+ * spelling (`/api/../x`, `/api/%2e%2e/x`, `/api/..%2fx`). The target is always
+ * [apiUrl] plus that path and query: the browser can never choose the host.
+ */
+export function forwardTarget(pathAndQuery: string, apiUrl: string): URL | undefined {
+  // `//host/...` would be read as another host by a URL parser.
+  if (!pathAndQuery.startsWith("/") || pathAndQuery.startsWith("//")) {
+    return undefined;
+  }
+  const queryStart = pathAndQuery.indexOf("?");
+  const path = queryStart === -1 ? pathAndQuery : pathAndQuery.slice(0, queryStart);
+  const query = queryStart === -1 ? "" : pathAndQuery.slice(queryStart);
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(path);
+  } catch {
+    return undefined;
+  }
+  const isUnsafe =
+    path.includes("\\") ||
+    decodedPath.includes("\\") ||
+    decodedPath.includes("\0") ||
+    hasUnsafeSegment(path) ||
+    hasUnsafeSegment(decodedPath);
+  const isForwarded = path.startsWith("/api/") || path === "/health/ready";
+  if (isUnsafe || !isForwarded) {
+    return undefined;
+  }
+  const base = new URL(apiUrl);
+  const target = new URL(`${base.origin}${base.pathname.replace(/\/+$/, "")}${path}${query}`);
+  return target.origin === base.origin ? target : undefined;
+}
+
+/**
+ * Whether [rawPath], exactly as the client sent it, aims at the API but may
+ * not be forwarded. A server resolves `..` before routing, so `/api/../x`
+ * would otherwise reach a page as `/x`; this answers it 400 first, as the
+ * forwarding rules say.
+ */
+export function isRefusedForwardPath(rawPath: string): boolean {
+  const aimsAtApi = rawPath.startsWith("/api/") || rawPath.startsWith("/health/ready");
+  // Only the path matters here, so any valid API address will do.
+  return aimsAtApi && forwardTarget(rawPath, "http://api.invalid") === undefined;
+}
+
+/** A new request ID: 32 hex characters. */
+export function newRequestId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** The request ID to send: the browser's when it is well formed, otherwise a new one. */
+export function requestIdFor(incoming: string | null | undefined): string {
+  return incoming !== null && incoming !== undefined && WELL_FORMED_REQUEST_ID.test(incoming)
+    ? incoming
+    : newRequestId();
+}
+
+/**
+ * `X-Forwarded-For` with the address the request came from appended, as
+ * nginx's `$proxy_add_x_forwarded_for` does. The API decides which entries it
+ * trusts; the last one is always the one this server saw.
+ */
+export function appendForwardedFor(
+  existing: string | null | undefined,
+  clientAddress: string | undefined,
+): string | undefined {
+  if (clientAddress === undefined || clientAddress === "") {
+    return existing ?? undefined;
+  }
+  return existing === null || existing === undefined || existing.trim() === ""
+    ? clientAddress
+    : `${existing}, ${clientAddress}`;
+}

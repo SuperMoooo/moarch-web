@@ -1,0 +1,31 @@
+---
+name: <%= it.skill.name %>
+description: <%= it.literal(it.skill.description) %>
+---
+
+# Make code readable
+
+Change how the code reads, never what it does. The tests must pass before and
+after without being edited.
+
+1. **Names say what a thing is**, in the product's words: `unpaidOrders`, not
+   `data`; `isLoading`, `hasMore` for booleans; a verb for a function
+   (`submitOrder`). No abbreviations, no `Manager`, `Helper` or `Utils`.
+2. **One job per function.** Split a function that does two things; return
+   early instead of nesting; give a complex condition a name
+   (`const isOverdue = …`).
+3. **Components stay small**: a component that fetches, decides and renders
+   splits into a hook (`api/`) and a component that renders.
+4. **Comment the why**: a business rule, an order that matters, a workaround, a
+   regex. Never a comment that repeats the code. A doc comment on every
+   exported function and component.
+5. **Keep the rules**: no `any`, declared return types, direction-neutral
+   classes, features independent.
+
+## Done when
+
+```bash
+pnpm check
+```
+
+passes, with no test changed.

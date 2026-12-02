@@ -1,0 +1,14 @@
+# pnpm's supply-chain defaults; docs/SECURITY.md explains each.
+
+# A version must be a day old before it is installed, so a hijacked release is
+# usually caught and pulled first. An urgent fix younger than that goes in
+# minimumReleaseAgeExclude, by name, for as long as it needs.
+minimumReleaseAge: 1440
+
+# A dependency's install script runs only when it is listed here as true; an
+# unlisted one stops the install instead of running silently.
+strictDepBuilds: true
+allowBuilds:
+  # Its script installs git hooks; `moarch-web init` does that itself, and only
+  # when this project is the root of its repository.
+  lefthook: false

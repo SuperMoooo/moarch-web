@@ -1,0 +1,9 @@
+---
+name: <%= it.skill.name %>
+description: <%= it.literal(it.skill.description) %>
+---
+
+Read `.agents/skills/<%= it.skill.name %>/SKILL.md` and follow it.
+
+<!-- The steps live in .agents/skills/, which every coding agent reads; Claude
+     Code looks in .claude/skills/, so this file points there. -->

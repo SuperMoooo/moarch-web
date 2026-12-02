@@ -1,0 +1,88 @@
+<% if (it.isHeavy) { -%>
+"use client";
+
+<% } -%>
+<% if (it.listable) { -%>
+// The <%= it.feature.title %> page: a table of what the API lists.
+import type { ReactElement } from "react";
+
+import { ErrorPage } from "@/components/errors/error-page";
+import { errorReference } from "@/components/errors/error-reference";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+import { <%= it.listable.hookName %> } from "../api/<%= it.feature.kebab %>-queries";
+
+/** The fields of each item the table shows, in the API's order. */
+const COLUMNS = [
+<% for (const column of it.listable.columns) { -%>
+  <%= it.literal(column) %>,
+<% } -%>
+] as const;
+
+/** A field's value as the table shows it. */
+function cellText(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return "";
+}
+
+/** The <%= it.feature.title %> page. */
+export function <%= it.feature.pascal %>Page(): ReactElement {
+  const query = <%= it.listable.hookName %>();
+  return (
+    <section className="flex flex-col gap-6">
+      <h1 className="text-3xl font-semibold tracking-tight"><%= it.feature.title %></h1>
+      {query.isPending ? (
+        <Skeleton className="h-32 w-full" aria-label="Loading" />
+      ) : query.isError ? (
+        <ErrorPage reference={errorReference(query.error)} />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {COLUMNS.map((column) => (
+                <TableHead key={column}>{column}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {query.data<% if (it.listable.isPage) { %>.items<% } %>.map((item, index) => (
+              <TableRow key={String(index)}>
+                {COLUMNS.map((column) => (
+                  <TableCell key={column}>{cellText(item[column])}</TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </section>
+  );
+}
+<% } else { -%>
+// The <%= it.feature.title %> page. No operation in the API description lists its
+// data yet; build the page here, with hooks in ../api once the API has them.
+import type { ReactElement } from "react";
+
+/** The <%= it.feature.title %> page. */
+export function <%= it.feature.pascal %>Page(): ReactElement {
+  return (
+    <section className="flex flex-col gap-6">
+      <h1 className="text-3xl font-semibold tracking-tight"><%= it.feature.title %></h1>
+      <p className="text-muted-foreground">Nothing here yet.</p>
+    </section>
+  );
+}
+<% } -%>

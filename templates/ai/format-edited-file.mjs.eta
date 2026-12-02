@@ -1,0 +1,59 @@
+// @ts-check
+// Claude Code runs this after every edit (.claude/settings.json → hooks): the
+// file it just wrote is formatted with Prettier and lint-fixed with ESLint, the
+// same as on save in the editor and before a commit.
+//
+// It starts Node directly on each tool's entry file rather than through
+// `pnpm exec`, so no shell is involved on Windows. Plain JavaScript, so it
+// runs before anything is built; the types are JSDoc, checked by `tsc`.
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import process from "node:process";
+
+const LINTED = /\.(ts|tsx|js|mjs|cjs|jsx)$/;
+
+/**
+ * The path Claude Code just edited, from the hook event on stdin.
+ * @returns {string | undefined}
+ */
+function readEditedFile() {
+  try {
+    /** @type {unknown} */
+    const event = JSON.parse(readFileSync(0, "utf8"));
+    if (typeof event !== "object" || event === null || !("tool_input" in event)) {
+      return undefined;
+    }
+    const input = event.tool_input;
+    if (typeof input !== "object" || input === null || !("file_path" in input)) {
+      return undefined;
+    }
+    return typeof input.file_path === "string" ? input.file_path : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Runs a tool's entry file with Node, when the tool is installed.
+ * @param {string} entryFile
+ * @param {readonly string[]} args
+ * @returns {void}
+ */
+function runTool(entryFile, args) {
+  if (!existsSync(entryFile)) {
+    return;
+  }
+  spawnSync(process.execPath, [entryFile, ...args], { stdio: "ignore" });
+}
+
+const editedFile = readEditedFile();
+const isInsideProject =
+  editedFile !== undefined && !relative(process.cwd(), resolve(editedFile)).startsWith("..");
+
+if (editedFile !== undefined && isInsideProject && existsSync(editedFile)) {
+  runTool("node_modules/prettier/bin/prettier.cjs", ["--write", "--ignore-unknown", editedFile]);
+  if (LINTED.test(editedFile)) {
+    runTool("node_modules/eslint/bin/eslint.js", ["--fix", editedFile]);
+  }
+}

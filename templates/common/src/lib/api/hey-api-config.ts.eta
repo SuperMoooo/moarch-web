@@ -1,0 +1,13 @@
+// The generated client's starting configuration, which hey-api loads through
+// `runtimeConfigPath` in openapi-ts.config.ts: calls go to this app's own
+// origin, through `apiFetch` and its IDs, retries and timeout.
+
+import type { CreateClientConfig } from "./generated/client.gen";
+import { apiFetch } from "./transport";
+
+/** Called once, when the generated client is created. */
+export const createClientConfig: CreateClientConfig = (config) => ({
+  ...config,
+  baseUrl: typeof window === "undefined" ? "" : window.location.origin,
+  fetch: apiFetch,
+});

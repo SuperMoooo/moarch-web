@@ -1,0 +1,69 @@
+<% if (it.isHeavy) { -%>
+"use client";
+
+<% } -%>
+// The frame around every page: the app's name, the navigation and the page.
+<% if (it.isHeavy) { -%>
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+<% } else { -%>
+import { Link } from "@tanstack/react-router";
+<% } -%>
+import type { ReactElement, ReactNode } from "react";
+
+import { publicConfig } from "@/config/public-config";
+<% if (it.isHeavy) { -%>
+import { cn } from "@/lib/cn";
+<% } -%>
+
+import { navLinks } from "./nav-links";
+
+interface AppShellProps {
+  readonly children: ReactNode;
+}
+
+/** The header and navigation, with [children] as the page. */
+export function AppShell({ children }: AppShellProps): ReactElement {
+<% if (it.isHeavy) { -%>
+  const pathname = usePathname();
+<% } -%>
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex max-w-5xl items-center gap-8 px-6 py-4">
+          <span className="font-semibold tracking-tight">{publicConfig().appName}</span>
+          <nav aria-label="Main">
+            <ul className="flex gap-6 text-sm">
+              {navLinks.map((link) => (
+                <li key={link.to}>
+<% if (it.isHeavy) { -%>
+                  <Link
+                    href={link.to}
+                    aria-current={pathname === link.to ? "page" : undefined}
+                    className={cn(
+                      "text-muted-foreground hover:text-foreground",
+                      pathname === link.to && "font-medium text-foreground",
+                    )}
+                  >
+                    {link.label}
+                  </Link>
+<% } else { -%>
+                  <Link
+                    to={link.to}
+                    className="text-muted-foreground hover:text-foreground"
+                    activeProps={{ className: "font-medium text-foreground" }}
+                    activeOptions={{ exact: true }}
+                  >
+                    {link.label}
+                  </Link>
+<% } -%>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">{children}</main>
+    </div>
+  );
+}

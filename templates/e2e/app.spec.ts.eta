@@ -1,0 +1,41 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** Collects every Content-Security-Policy violation the page reports. */
+function watchCspViolations(page: Page): string[] {
+  const violations: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy|Refused to (load|execute|apply|connect)/i.test(message.text())) {
+      violations.push(message.text());
+    }
+  });
+  return violations;
+}
+
+test("the home page shows the navigation and the API's status", async ({ page }) => {
+  const violations = watchCspViolations(page);
+
+  await page.goto("/");
+
+  await expect(
+    page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Home" }),
+  ).toBeVisible();
+  await expect(page.getByText(/^(Ready|Not ready|Not available|Unreachable)$/)).toBeVisible({
+    timeout: 15_000,
+  });
+  expect(violations).toEqual([]);
+});
+
+test("an unknown address shows the not-found page", async ({ page }) => {
+  const violations = watchCspViolations(page);
+
+  const response = await page.goto("/no-such-page");
+
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+<% if (it.isLight) { -%>
+  // A static host serves the app for every path; the app shows the page.
+  expect(response?.status()).toBe(200);
+<% } else { -%>
+  expect(response?.status()).toBe(404);
+<% } -%>
+  expect(violations).toEqual([]);
+});

@@ -1,0 +1,24 @@
+// Runs before every test file: DOM matchers, the mock API, and a clean slate.
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup } from "@testing-library/react";
+
+import { server } from "./server";
+
+beforeAll(() => {
+  // A request no handler answers is a mistake in the test, not a network call.
+  server.listen({ onUnhandledFrame: "error" });
+});
+
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  // Server-side tests run in Node, which has no sessionStorage.
+  if (typeof sessionStorage !== "undefined") {
+    sessionStorage.clear();
+  }
+});
+
+afterAll(() => {
+  server.close();
+});

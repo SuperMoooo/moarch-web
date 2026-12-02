@@ -1,0 +1,78 @@
+// What the web server does to every request before the app sees it, in the
+// order the middleware runs them (ADR 0005): give it a request ID, put the
+// security headers on its answer, and refuse a write from another origin.
+<% if (it.isHeavy) { -%>
+// `src/proxy.ts` runs them.
+<% } else { -%>
+// `src/server/middleware.ts` runs them.
+<% } -%>
+
+import { contentSecurityPolicy, SECURITY_HEADERS } from "./security-headers";
+
+/** The header that carries the request ID, on the request and on the answer. */
+export const REQUEST_ID_HEADER = "X-Request-ID";
+
+// Reading never changes anything, so a cross-site read is harmless; a write
+// must come from a page of this app.
+const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/** A new CSP nonce: 16 random bytes, base64. One per response, never reused. */
+export function newNonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes));
+}
+
+/**
+ * The Content-Security-Policy for one response: only scripts carrying
+ * [nonce], and the scripts they load (`'strict-dynamic'`), may run.
+ */
+export function pageContentSecurityPolicy(nonce: string, isDevelopment: boolean): string {
+  const scriptSources = [`'nonce-${nonce}'`, "'strict-dynamic'"];
+<% if (it.isHeavy) { -%>
+  if (isDevelopment) {
+    // Next's dev server rebuilds code with eval for fast refresh; never in production.
+    scriptSources.push("'unsafe-eval'");
+  }
+<% } -%>
+  return contentSecurityPolicy({ scriptSources, isDevelopment });
+}
+
+/** Sets the security headers on [headers], with the policy for [nonce]. */
+export function setSecurityHeaders(headers: Headers, nonce: string, isDevelopment: boolean): void {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(name, value);
+  }
+  headers.set("Content-Security-Policy", pageContentSecurityPolicy(nonce, isDevelopment));
+}
+
+/**
+ * Keeps a page out of shared caches. It carries this response's nonce, and a
+ * CDN that served it again would hand that nonce to everyone. Every other
+ * answer (a forwarded API answer, a file) keeps the caching it had.
+ */
+export function keepPagesOutOfSharedCaches(headers: Headers): void {
+  if (headers.get("Content-Type")?.startsWith("text/html") === true) {
+    headers.set("Cache-Control", "private, no-store");
+  }
+}
+
+/**
+ * Whether [request] may go on: any read, or a write whose `Origin` is exactly
+ * [appOrigin] (scheme, host and port). A missing or `null` Origin is refused.
+ * `X-Forwarded-Host` and `X-Forwarded-Proto` are never read: a browser can
+ * set neither for another site, but anything else can.
+ */
+export function isAllowedOrigin(request: Request, appOrigin: string): boolean {
+  if (SAFE_METHODS.has(request.method.toUpperCase())) {
+    return true;
+  }
+  return request.headers.get("origin") === appOrigin;
+}
+
+/** The 403 for a write from another origin, in moarch-py's error shape. */
+export function forbiddenOriginResponse(requestId: string): Response {
+  const body = {
+    error: { code: "forbidden_origin", message: "This request did not come from this app." },
+  };
+  return Response.json(body, { status: 403, headers: { [REQUEST_ID_HEADER]: requestId } });
+}

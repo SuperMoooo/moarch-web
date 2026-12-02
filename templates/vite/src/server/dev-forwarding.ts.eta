@@ -1,0 +1,133 @@
+// The dev server's forwarding of `/api/…` and `/health/ready` to `API_URL`,
+// following the same rules as production (forwarding.ts) on top of Vite's
+// `server.proxy`.
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import type { ProxyOptions } from "vite";
+
+import {
+  API_TIMEOUT,
+  API_UNREACHABLE,
+  BAD_PATH,
+  FORWARDED_REQUEST_HEADERS,
+  HOP_BY_HOP_HEADERS,
+  MAX_FORWARDED_BODY_BYTES,
+  PAYLOAD_TOO_LARGE,
+  appendForwardedFor,
+  failureBody,
+  forwardTarget,
+  requestIdFor,
+  type ForwardingFailure,
+} from "./forwarding.ts";
+
+function answerFailure(
+  response: ServerResponse,
+  failure: ForwardingFailure,
+  requestId: string,
+  securityHeaders: Readonly<Record<string, string>>,
+): void {
+  if (response.headersSent) {
+    response.end();
+    return;
+  }
+  response.writeHead(failure.status, {
+    ...securityHeaders,
+    "Content-Type": "application/json",
+    "X-Request-ID": requestId,
+  });
+  response.end(failureBody(failure));
+}
+
+function headerValue(request: IncomingMessage, name: string): string | undefined {
+  const value = request.headers[name];
+  return Array.isArray(value) ? value.join(", ") : value;
+}
+
+/**
+ * Vite proxy options that forward to [apiUrl] with the production rules, and
+ * add [securityHeaders] to every forwarded answer.
+ */
+export function apiForwarding(
+  apiUrl: string,
+  timeoutMs: number,
+  securityHeaders: Readonly<Record<string, string>>,
+): ProxyOptions {
+  const requestIds = new WeakMap<IncomingMessage, string>();
+  const timedOut = new WeakSet<IncomingMessage>();
+
+  return {
+    target: apiUrl,
+    changeOrigin: true,
+    // Answers a path that may not be forwarded, or a body that is too large,
+    // before the proxy sees it. A string return after the answer tells Vite
+    // the request is handled.
+    bypass(request, response): string | undefined {
+      const requestId = requestIdFor(headerValue(request, "x-request-id"));
+      requestIds.set(request, requestId);
+      const url = request.url ?? "";
+      const length = Number(headerValue(request, "content-length") ?? 0);
+      if (response === undefined) {
+        return undefined;
+      }
+      if (forwardTarget(url, apiUrl) === undefined) {
+        answerFailure(response, BAD_PATH, requestId, securityHeaders);
+        return url;
+      }
+      if (length > MAX_FORWARDED_BODY_BYTES) {
+        answerFailure(response, PAYLOAD_TOO_LARGE, requestId, securityHeaders);
+        return url;
+      }
+      return undefined;
+    },
+    configure(proxy): void {
+      proxy.on("proxyReq", (proxyRequest, request) => {
+        for (const name of proxyRequest.getHeaderNames()) {
+          // Host names the API (changeOrigin set it); everything else passes
+          // only when it is on the allowlist.
+          if (name !== "host" && !FORWARDED_REQUEST_HEADERS.has(name)) {
+            proxyRequest.removeHeader(name);
+          }
+        }
+        proxyRequest.setHeader("X-Request-ID", requestIds.get(request) ?? requestIdFor(undefined));
+        const forwardedFor = appendForwardedFor(
+          headerValue(request, "x-forwarded-for"),
+          request.socket.remoteAddress,
+        );
+        if (forwardedFor !== undefined) {
+          proxyRequest.setHeader("X-Forwarded-For", forwardedFor);
+        }
+        proxyRequest.setHeader("X-Forwarded-Proto", "http");
+        proxyRequest.setHeader("X-Forwarded-Host", headerValue(request, "host") ?? "");
+        proxyRequest.setTimeout(timeoutMs, () => {
+          timedOut.add(request);
+          proxyRequest.destroy();
+        });
+      });
+      proxy.on("proxyRes", (proxyResponse) => {
+        delete proxyResponse.headers["set-cookie"];
+        for (const [name, value] of Object.entries(securityHeaders)) {
+          proxyResponse.headers[name.toLowerCase()] = value;
+        }
+        for (const name of HOP_BY_HOP_HEADERS) {
+          if (name !== "transfer-encoding") {
+            // Node frames the response itself; transfer-encoding stays as it
+            // describes the body Node is about to stream.
+            Reflect.deleteProperty(proxyResponse.headers, name);
+          }
+        }
+      });
+      proxy.on("error", (_error, request, response) => {
+        if (!("writeHead" in response)) {
+          return;
+        }
+        const failure = timedOut.has(request) ? API_TIMEOUT : API_UNREACHABLE;
+        answerFailure(
+          response,
+          failure,
+          requestIds.get(request) ?? requestIdFor(undefined),
+          securityHeaders,
+        );
+      });
+    },
+  };
+}

@@ -1,0 +1,79 @@
+// The dev server and the build. TanStack Start renders each page on the
+// server, and its request middleware (src/start.ts) adds the request ID, the
+// security headers and the Origin check, in development and production alike.
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, loadEnv, type Plugin, type UserConfig } from "vite";
+
+import { parsePublicConfig } from "./src/config/public-config.ts";
+import {
+  BAD_PATH,
+  failureBody,
+  isRefusedForwardPath,
+  newRequestId,
+} from "./src/server/forwarding.ts";
+import { SECURITY_HEADERS, contentSecurityPolicy } from "./src/server/security-headers.ts";
+
+// For what the dev server serves itself (its modules and styles); each page
+// gets its own policy, with a nonce, from the request middleware.
+const DEV_SERVER_HEADERS: Readonly<Record<string, string>> = {
+  ...SECURITY_HEADERS,
+  "Content-Security-Policy": contentSecurityPolicy({ scriptSources: [], isDevelopment: true }),
+};
+
+/**
+ * Answers 400 to an API path that climbs out of `/api/` (`/api/../x`), read
+ * as the browser sent it, as server.ts does in production: the app only sees
+ * the path after `..` is resolved, which would turn it into a page.
+ */
+function refuseBadForwardPaths(): Plugin {
+  return {
+    name: "refuse-bad-forward-paths",
+    configureServer(server): void {
+      server.middlewares.use((request, response, next) => {
+        if (!isRefusedForwardPath(request.url ?? "/")) {
+          next();
+          return;
+        }
+        response.statusCode = BAD_PATH.status;
+        for (const [name, value] of Object.entries(DEV_SERVER_HEADERS)) {
+          response.setHeader(name, value);
+        }
+        response.setHeader("Content-Type", "application/json");
+        response.setHeader("X-Request-ID", newRequestId());
+        response.end(failureBody(BAD_PATH));
+      });
+    },
+  };
+}
+
+export default defineConfig(({ command, mode }): UserConfig => {
+  const env = loadEnv(mode, process.cwd(), "");
+  // Fails the build on a bad public value, before anyone loads the app.
+  parsePublicConfig(env);
+  if (command === "serve") {
+    // The server reads API_URL, APP_ORIGIN and API_TIMEOUT_MS from its
+    // environment (server-config.ts). In development they come from .env;
+    // a variable already set in the shell wins.
+    for (const [name, value] of Object.entries(env)) {
+      process.env[name] ??= value;
+    }
+  }
+
+  return {
+    plugins: [
+      refuseBadForwardPaths(),
+      tanstackStart({
+        // The Origin check (src/server/middleware.ts) refuses every write from
+        // another origin, server functions included: the protection Start
+        // otherwise warns is missing.
+        serverFns: { disableCsrfMiddlewareWarning: true },
+      }),
+      react(),
+      tailwindcss(),
+    ],
+    resolve: { tsconfigPaths: true },
+    server: { port: 3000, strictPort: true, headers: DEV_SERVER_HEADERS },
+  };
+});

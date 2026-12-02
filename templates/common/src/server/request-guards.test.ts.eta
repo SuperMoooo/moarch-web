@@ -1,0 +1,105 @@
+// @vitest-environment node
+import {
+  forbiddenOriginResponse,
+  isAllowedOrigin,
+  keepPagesOutOfSharedCaches,
+  newNonce,
+  pageContentSecurityPolicy,
+  setSecurityHeaders,
+} from "./request-guards";
+
+const APP_ORIGIN = "https://shop.example";
+
+function requestWith(method: string, headers: Record<string, string>): Request {
+  return new Request("https://shop.example/api/v1/orders", { method, headers });
+}
+
+describe("the Origin check", () => {
+  it.each(["GET", "HEAD", "OPTIONS"])("lets a %s through from any origin", (method) => {
+    expect(
+      isAllowedOrigin(requestWith(method, { Origin: "https://evil.example" }), APP_ORIGIN),
+    ).toBe(true);
+  });
+
+  it.each(["POST", "PUT", "PATCH", "DELETE"])(
+    "lets a %s through from the app's own origin",
+    (method) => {
+      expect(isAllowedOrigin(requestWith(method, { Origin: APP_ORIGIN }), APP_ORIGIN)).toBe(true);
+    },
+  );
+
+  it.each([
+    ["another site", { Origin: "https://evil.example" }],
+    ["no Origin", {}],
+    ["Origin null", { Origin: "null" }],
+    ["another scheme", { Origin: "http://shop.example" }],
+    ["another port", { Origin: "https://shop.example:8443" }],
+    ["a subdomain", { Origin: "https://evil.shop.example" }],
+    [
+      "a forwarded host naming the app",
+      { Origin: "https://evil.example", "X-Forwarded-Host": "shop.example" },
+    ],
+  ])("refuses a write from %s", (_case, headers) => {
+    expect(isAllowedOrigin(requestWith("POST", headers), APP_ORIGIN)).toBe(false);
+  });
+
+  it("answers a refusal with 403 forbidden_origin in the error shape", async () => {
+    const response = forbiddenOriginResponse("req-1");
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("X-Request-ID")).toBe("req-1");
+    expect(await response.json()).toEqual({
+      error: { code: "forbidden_origin", message: expect.any(String) as unknown },
+    });
+  });
+});
+
+describe("the security headers", () => {
+  it("gives each response a new nonce", () => {
+    expect(newNonce()).not.toBe(newNonce());
+    expect(newNonce()).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+  });
+
+  it("allows only scripts carrying the nonce, never inline or eval in production", () => {
+    const policy = pageContentSecurityPolicy("abc", false);
+    const scriptSources = /script-src ([^;]*)/.exec(policy)?.[1];
+
+    expect(scriptSources).toBe("'self' 'nonce-abc' 'strict-dynamic'");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).toContain("upgrade-insecure-requests");
+  });
+
+  it("sets the policy and every other header", () => {
+    const headers = new Headers();
+
+    setSecurityHeaders(headers, "abc", false);
+
+    expect(headers.get("Content-Security-Policy")).toContain("'nonce-abc'");
+    expect(headers.get("Strict-Transport-Security")).toBe("max-age=63072000; includeSubDomains");
+    expect(headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=()");
+    expect(headers.get("X-Frame-Options")).toBe("DENY");
+  });
+});
+
+describe("caching", () => {
+  it("keeps a page, which carries its own nonce, out of shared caches", () => {
+    const headers = new Headers({ "Content-Type": "text/html; charset=utf-8" });
+
+    keepPagesOutOfSharedCaches(headers);
+
+    expect(headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("leaves the caching of any other answer as it was", () => {
+    const headers = new Headers({
+      "Content-Type": "application/json",
+      "Cache-Control": "max-age=60",
+    });
+
+    keepPagesOutOfSharedCaches(headers);
+
+    expect(headers.get("Cache-Control")).toBe("max-age=60");
+  });
+});

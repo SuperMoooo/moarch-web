@@ -1,0 +1,70 @@
+// The <%= it.feature.title %> feature's calls to the API: a query hook per read and a
+// mutation per write, each wrapping a function of the generated client
+// (src/lib/api/generated), with the client's IDs, retries and errors: a
+// failed call is always an ApiError (src/lib/api/api-error.ts).
+import {
+<% if (it.hasMutations) { -%>
+  useMutation,
+<% } -%>
+<% if (it.hasQueries) { -%>
+  useQuery,
+<% } -%>
+<% if (it.hasMutations) { -%>
+  useQueryClient,
+  type UseMutationResult,
+<% } -%>
+<% if (it.hasQueries) { -%>
+  type UseQueryResult,
+<% } -%>
+} from "@tanstack/react-query";
+
+import type { ApiError } from "@/lib/api/api-error";
+import { callSdk } from "@/lib/api/client";
+import {
+<% for (const operation of it.operations) { -%>
+  <%= operation.functionName %>,
+<% } -%>
+} from "@/lib/api/generated/sdk.gen";
+
+/** Every query of this feature starts with this key, so a write can refresh them all. */
+const FEATURE_KEY = "<%= it.feature.kebab %>";
+<% for (const operation of it.operations) { -%>
+
+/** What `<%= operation.functionName %>` answers with (`unknown` when the API does not say). */
+type <%= operation.typeName %>Answer = Exclude<
+  Awaited<ReturnType<typeof <%= operation.functionName %>>>["data"],
+  undefined
+>;
+<% if (operation.isQuery) { -%>
+
+/** Reads through `<%= operation.functionName %>`. */
+export function <%= operation.hookName %>(
+  ...options: Parameters<typeof <%= operation.functionName %>>
+): UseQueryResult<<%= operation.typeName %>Answer, ApiError> {
+  // callSdk only ever rejects with an ApiError.
+  return useQuery<<%= operation.typeName %>Answer, ApiError>({
+    queryKey: [FEATURE_KEY, "<%= operation.functionName %>", ...options],
+    queryFn: () => callSdk<<%= operation.typeName %>Answer>(() => <%= operation.functionName %>(...options)),
+  });
+}
+<% } else { -%>
+
+/** Writes through `<%= operation.functionName %>`, then refreshes this feature's reads. */
+export function <%= operation.hookName %>(): UseMutationResult<
+  <%= operation.typeName %>Answer,
+  ApiError,
+  Parameters<typeof <%= operation.functionName %>>[0]
+> {
+  const queryClient = useQueryClient();
+  return useMutation<
+    <%= operation.typeName %>Answer,
+    ApiError,
+    Parameters<typeof <%= operation.functionName %>>[0]
+  >({
+    mutationFn: (options: Parameters<typeof <%= operation.functionName %>>[0]) =>
+      callSdk<<%= operation.typeName %>Answer>(() => <%= operation.functionName %>(options)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [FEATURE_KEY] }),
+  });
+}
+<% } -%>
+<% } -%>

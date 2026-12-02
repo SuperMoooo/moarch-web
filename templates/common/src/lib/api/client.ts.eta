@@ -1,0 +1,144 @@
+// Calling the API from the browser. Every call goes to the app's own origin
+// (`/api/…`, `/health/ready`), which forwards it to the API, so the browser
+// never needs the API's address and the API never needs CORS.
+//
+// Two ways in, one policy (transport.ts) and one error type (api-error.ts):
+// - `callSdk` wraps a function of the generated client (`src/lib/api/generated`);
+// - `requestApi` and `callApi` call by path, for code that must not depend on
+//   a generated name (the status panel).
+
+import type { ZodType } from "zod";
+
+import { apiErrorFromResponse, networkError, unexpectedResponse, isApiError } from "./api-error";
+import { REQUEST_ID_HEADER, sendApiRequest } from "./transport";
+
+/** An HTTP method the API accepts. */
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** One call to the API by its path. */
+export interface ApiRequest {
+  readonly path: string;
+  readonly method?: HttpMethod;
+  readonly query?: Readonly<Record<string, string>>;
+  readonly body?: unknown;
+  readonly signal?: AbortSignal;
+  /** Statuses that are an answer to read rather than a failure to retry. */
+  readonly answerStatuses?: readonly number[];
+  /** False sends a write without an idempotency key; it is then never retried. */
+  readonly idempotent?: boolean;
+  /** How long each attempt may take, when the default 15 seconds does not fit. */
+  readonly timeoutMs?: number;
+}
+
+/** The API's answer: its status, its request ID, and its body if it was JSON. */
+export interface ApiAnswer {
+  readonly status: number;
+  readonly requestId: string;
+  /** The parsed JSON body, or undefined when the body was empty or not JSON. */
+  readonly body: unknown;
+}
+
+/** The app's own origin: calls are relative to it, so they stay same-origin. */
+function appOrigin(): string {
+  if (typeof window === "undefined") {
+    throw new Error("The browser API client was called on the server; use API_URL there.");
+  }
+  return window.location.origin;
+}
+
+function toUrl(path: string, query: Readonly<Record<string, string>> | undefined): URL {
+  const url = new URL(path, appOrigin());
+  for (const [name, value] of Object.entries(query ?? {})) {
+    url.searchParams.set(name, value);
+  }
+  return url;
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (text === "") {
+    return undefined;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    // An HTML error page from a proxy, for one: there is no body to read.
+    return undefined;
+  }
+}
+
+/** Sends one call by path and returns the answer, whatever its status. */
+export async function requestApi(request: ApiRequest): Promise<ApiAnswer> {
+  const hasBody = request.body !== undefined;
+  const headers = new Headers({ Accept: "application/json" });
+  if (hasBody) {
+    headers.set("Content-Type", "application/json");
+  }
+  const init: RequestInit = {
+    method: request.method ?? "GET",
+    headers,
+    body: hasBody ? JSON.stringify(request.body) : null,
+  };
+  if (request.signal !== undefined) {
+    init.signal = request.signal;
+  }
+  const response = await sendApiRequest(new Request(toUrl(request.path, request.query), init), {
+    answerStatuses: request.answerStatuses ?? [],
+    idempotent: request.idempotent ?? true,
+    ...(request.timeoutMs === undefined ? {} : { timeoutMs: request.timeoutMs }),
+  });
+  return {
+    status: response.status,
+    requestId: response.headers.get(REQUEST_ID_HEADER) ?? "",
+    body: await readJson(response),
+  };
+}
+
+/**
+ * Sends one call by path and returns its body checked against [schema].
+ * Rejects with an `ApiError` for a failure status, an answer that does not
+ * match the schema, no answer, or a timeout.
+ */
+export async function callApi<T>(request: ApiRequest, schema: ZodType<T>): Promise<T> {
+  const answer = await requestApi(request);
+  if (answer.status < 200 || answer.status >= 300) {
+    throw apiErrorFromResponse(answer.status, answer.body, answer.requestId);
+  }
+  const parsed = schema.safeParse(answer.body);
+  if (!parsed.success) {
+    throw unexpectedResponse(answer.status, answer.requestId);
+  }
+  return parsed.data;
+}
+
+/** What a function of the generated client resolves with. */
+export interface SdkResult<T> {
+  readonly data?: T;
+  readonly error?: unknown;
+  readonly response?: Response;
+}
+
+/**
+ * Runs one generated client function and returns its data, or rejects with an
+ * `ApiError`. The generated client has already checked the data against the
+ * Zod schema from the API description; a mismatch arrives here as an error on
+ * a successful response, and becomes `unexpected_response`.
+ */
+export async function callSdk<T>(call: () => Promise<SdkResult<T>>): Promise<T> {
+  const result = await call();
+  const { error, response } = result;
+  const requestId = response?.headers.get(REQUEST_ID_HEADER) ?? "";
+  if (error === undefined && result.data !== undefined) {
+    return result.data;
+  }
+  if (isApiError(error)) {
+    throw error;
+  }
+  if (response === undefined) {
+    throw networkError(requestId);
+  }
+  if (response.ok) {
+    throw unexpectedResponse(response.status, requestId);
+  }
+  throw apiErrorFromResponse(response.status, error, requestId);
+}

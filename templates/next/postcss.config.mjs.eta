@@ -1,0 +1,6 @@
+// Tailwind for Next, which builds CSS through PostCSS.
+const config = {
+  plugins: { "@tailwindcss/postcss": {} },
+};
+
+export default config;

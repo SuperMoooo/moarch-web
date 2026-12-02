@@ -1,0 +1,58 @@
+{
+  "name": "moarch-web",
+  "version": "0.1.0",
+  "description": "Scaffold and grow React web apps (Vite, TanStack Start or Next.js) on Tailwind and TypeScript, in one set of conventions.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SuperMoooo/moarch-web.git"
+  },
+  "bin": {
+    "moarch-web": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist",
+    "templates",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@11.29.0",
+  "scripts": {
+    "build": "tsdown",
+    "dev": "node src/main.ts",
+    "test": "vitest run --project fast",
+    "test:scaffold": "vitest run --project scaffold",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "upstream:watch": "node scripts/upstream-watch.ts"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "commander": "^15.1.0",
+    "cross-spawn": "^8.0.0",
+    "eta": "^4.6.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "jiti": "^2.7.0",
+    "prettier": "3.10.1",
+    "prettier-plugin-tailwindcss": "0.8.1",
+    "tailwindcss": "^4.3.5",
+    "tsdown": "^0.23.7",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

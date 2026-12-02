@@ -1,0 +1,176 @@
+// How every request reaches the API: its IDs, its one retry policy and its
+// timeout. The generated client and `callApi` both send through here, so a
+// call keeps the same request ID and idempotency key across its retries, and
+// nothing else in the app retries (TanStack Query's own retry is off).
+
+import { networkError, timeoutError } from "./api-error";
+
+/** Ties one call to every line the API logs for it; the same on each retry. */
+export const REQUEST_ID_HEADER = "X-Request-ID";
+
+/** Lets the API run a retried write once; the same on each retry. */
+export const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+
+/** How long one attempt may take before the call fails with `timeout`. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
+/** The wait before each retry: two retries at most. */
+export const RETRY_DELAYS_MS: readonly number[] = [300, 1_000];
+
+// A gateway that could not reach the API, or an API that is briefly
+// unavailable: worth one more try. Any other status is the API's answer.
+const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+const READ_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
+
+/** How `sendApiRequest` treats one call. */
+export interface SendOptions {
+  /** Statuses that are an answer to read, never retried (the readiness 503). */
+  readonly answerStatuses?: readonly number[];
+  /** False sends a write without an idempotency key, which is then never retried. */
+  readonly idempotent?: boolean;
+  /** How long each attempt may take; `REQUEST_TIMEOUT_MS` unless given. */
+  readonly timeoutMs?: number;
+}
+
+/** A new random ID: 32 hex characters, which moarch-py's request-ID rule accepts. */
+export function newRandomId(): string {
+  // getRandomValues, not randomUUID: randomUUID exists only on HTTPS pages.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function withIds(request: Request, idempotent: boolean): Request {
+  const headers = new Headers(request.headers);
+  if (!headers.has(REQUEST_ID_HEADER)) {
+    headers.set(REQUEST_ID_HEADER, newRandomId());
+  }
+  const isWrite = !READ_METHODS.has(request.method);
+  if (isWrite && idempotent && !headers.has(IDEMPOTENCY_KEY_HEADER)) {
+    headers.set(IDEMPOTENCY_KEY_HEADER, newRandomId());
+  }
+  return new Request(request, { headers });
+}
+
+function canRetry(request: Request): boolean {
+  // A write is safe to repeat only when the API can recognise the repeat.
+  return READ_METHODS.has(request.method) || request.headers.has(IDEMPOTENCY_KEY_HEADER);
+}
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+/** [response] with the request ID the call sent, when the API did not echo one. */
+function withRequestId(response: Response, requestId: string): Response {
+  if (response.headers.has(REQUEST_ID_HEADER)) {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  headers.set(REQUEST_ID_HEADER, requestId);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/**
+ * [response], whose body fails with an `ApiError` `timeout` when [timeout]
+ * fires while it is still being read. The timeout covers the whole attempt,
+ * body included, so a stalled answer cannot hang a call; without this, its
+ * reader would get the platform's raw abort error instead of an `ApiError`.
+ */
+function withBodyTimeout(response: Response, timeout: AbortSignal, requestId: string): Response {
+  if (response.body === null) {
+    return response;
+  }
+  const reader = response.body.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller): Promise<void> {
+      try {
+        const chunk = await reader.read();
+        if (chunk.done) {
+          controller.close();
+        } else {
+          controller.enqueue(chunk.value);
+        }
+      } catch (error) {
+        controller.error(timeout.aborted ? timeoutError(requestId) : error);
+      }
+    },
+    cancel(reason: unknown): Promise<void> {
+      return reader.cancel(reason);
+    },
+  });
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    // Copied entry by entry: in the tests' jsdom, a Response built from
+    // another Response's Headers object keeps headers that `new Headers(…)`
+    // (withRequestId) then copies as empty.
+    headers: Array.from(response.headers),
+  });
+}
+
+type AttemptOutcome =
+  { readonly kind: "answered"; readonly response: Response } | { readonly kind: "unreachable" };
+
+async function attempt(
+  request: Request,
+  requestId: string,
+  timeoutMs: number,
+): Promise<AttemptOutcome> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = AbortSignal.any([request.signal, timeout]);
+  try {
+    const response = await fetch(new Request(request.clone(), { signal }));
+    return { kind: "answered", response: withBodyTimeout(response, timeout, requestId) };
+  } catch (error) {
+    if (request.signal.aborted) {
+      // The caller cancelled (a query that is no longer needed): not a failure.
+      throw error;
+    }
+    // The signals say what happened; the error class differs between
+    // browsers, Node and jsdom, so it is not checked.
+    if (timeout.aborted) {
+      throw timeoutError(requestId);
+    }
+    return { kind: "unreachable" };
+  }
+}
+
+/**
+ * Sends [request] to the API with a request ID, an idempotency key on writes,
+ * and the retry policy. Resolves with the API's answer, whatever its status;
+ * rejects with an `ApiError` when the API never answered or was too slow.
+ */
+export async function sendApiRequest(
+  request: Request,
+  options: SendOptions = {},
+): Promise<Response> {
+  const prepared = withIds(request, options.idempotent ?? true);
+  const requestId = prepared.headers.get(REQUEST_ID_HEADER) ?? "";
+  const answerStatuses = new Set(options.answerStatuses ?? []);
+
+  for (let attemptNumber = 0; ; attemptNumber += 1) {
+    const outcome = await attempt(prepared, requestId, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
+    const delay = RETRY_DELAYS_MS[attemptNumber];
+    const isRetryable =
+      outcome.kind === "unreachable" ||
+      (RETRYABLE_STATUSES.has(outcome.response.status) &&
+        !answerStatuses.has(outcome.response.status));
+    if (!isRetryable || delay === undefined || !canRetry(prepared)) {
+      if (outcome.kind === "unreachable") {
+        throw networkError(requestId);
+      }
+      return withRequestId(outcome.response, requestId);
+    }
+    await wait(delay);
+  }
+}
+
+/** `fetch`, with the policy of `sendApiRequest`: what the generated client calls. */
+export function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return sendApiRequest(new Request(input, init));
+}

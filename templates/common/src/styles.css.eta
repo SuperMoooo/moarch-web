@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+/*
+ * The design tokens. Components use a role (`bg-card`, `text-muted-foreground`),
+ * never a raw colour, so a rebrand changes this file only. The role names are
+ * shadcn/ui's, so its components and this app's read the same palette. OKLCH
+ * keeps the steps between shades even to the eye.
+ */
+:root {
+  --radius: 0.625rem;
+
+  --background: oklch(0.985 0.004 95);
+  --foreground: oklch(0.24 0.02 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.02 260);
+  --primary: oklch(0.47 0.11 195);
+  --primary-foreground: oklch(0.985 0.004 95);
+  --secondary: oklch(0.95 0.01 195);
+  --secondary-foreground: oklch(0.3 0.04 220);
+  --muted: oklch(0.955 0.006 95);
+  --muted-foreground: oklch(0.5 0.02 260);
+  --accent: oklch(0.94 0.012 195);
+  --accent-foreground: oklch(0.24 0.02 260);
+  --destructive: oklch(0.56 0.19 27);
+  --success: oklch(0.58 0.13 150);
+  --warning: oklch(0.7 0.14 75);
+  --border: oklch(0.9 0.008 95);
+  --input: oklch(0.88 0.01 95);
+  --ring: oklch(0.62 0.09 195);
+}
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}

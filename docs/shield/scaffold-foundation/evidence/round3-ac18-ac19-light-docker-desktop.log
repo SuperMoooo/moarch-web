@@ -1,0 +1,26 @@
+ RUN  v5.1.2 C:/Mo/projects/tools/moarch-web
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > puts the security headers on every kind of response (AC19) 87ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > serves index.html as no-cache, and a missing asset as a 404, never the app (AC18) 13ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > does not let a cache keep a missing asset's 404 for a year 4ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > forwards /api/… and /health/ready, and nothing else (AC18) 19ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > refuses /api/../x with 400, and sends nothing outside /api/ (AC18) 4ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > refuses /api/%2e%2e/x with 400, and sends nothing outside /api/ (AC18) 5ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > refuses /api/..%2fx with 400, and sends nothing outside /api/ (AC18) 4ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > serves an app path with an encoded slash as the app, not as a bad API path 4ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > drops Cookie and unknown headers, and appends the client to X-Forwarded-For (AC18) 10ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > answers an 11 MB body with 413 in the error shape, chunked: false (AC18) 34ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > answers an 11 MB body with 413 in the error shape, chunked: true (AC18) 38ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > answers an API slower than API_TIMEOUT_MS with 504 api_timeout (AC18) 1009ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > answers a stopped API with 502 api_unreachable (AC18) 7ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > refuses to start without API_URL, naming it (AC18) 437ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > refuses to start with an API_URL that carries nginx directives, naming it 609ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > refuses to start with an API_TIMEOUT_MS of 0, naming it 587ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > with an API_URL whose host name has several addresses > has more than one address for host.docker.internal (the case's premise) 511ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > with an API_URL whose host name has several addresses > answers a GET the API is too slow for with 504 api_timeout, without trying the next address 1014ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > with an https API_URL > names the API's host in the TLS handshake (SNI) 16ms
+ ✓ |scaffold| tests/scaffold/docker-desktop.test.ts > the light Docker image, on Docker Desktop > with an https API_URL > refuses an API whose certificate no trusted authority signed, with 502 16ms
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  11:53:07
+   Duration  40.43s (tests 100%)
+exit 0

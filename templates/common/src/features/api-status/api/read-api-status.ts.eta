@@ -1,0 +1,51 @@
+// Reads the API's readiness check, `/health/ready`, by its path.
+//
+// By path, not through a generated function: an API that renames its
+// operations, or has no readiness check at all, cannot break this file's
+// typecheck. moarch-py answers "not ready" with a 503 carrying its normal
+// body, not the error shape, so 503 is read as an answer and never retried.
+import { z } from "zod";
+
+import { apiErrorFromResponse, unexpectedResponse } from "@/lib/api/api-error";
+import { requestApi } from "@/lib/api/client";
+
+/** What the status panel shows. */
+export type ApiStatus =
+  | { readonly kind: "ready" }
+  | { readonly kind: "not-ready"; readonly failing: readonly FailingDependency[] }
+  | { readonly kind: "not-available" };
+
+/** One dependency the API reported as not "ok", and what it said instead. */
+export interface FailingDependency {
+  readonly name: string;
+  readonly state: string;
+}
+
+// moarch-py's readiness body: `status`, then one entry per dependency it checks.
+const readinessBody = z.record(z.string(), z.string());
+
+/** Asks the API whether it is ready. Rejects with an `ApiError` when it cannot tell. */
+export async function readApiStatus(signal?: AbortSignal): Promise<ApiStatus> {
+  const answer = await requestApi({
+    path: "/health/ready",
+    answerStatuses: [503],
+    ...(signal === undefined ? {} : { signal }),
+  });
+  if (answer.status === 404) {
+    return { kind: "not-available" };
+  }
+  const body = readinessBody.safeParse(answer.body);
+  if (answer.status === 200 && body.success && body.data.status === "ok") {
+    return { kind: "ready" };
+  }
+  if (answer.status === 503 && body.success && body.data.status === "unavailable") {
+    const failing = Object.entries(body.data)
+      .filter(([name, state]) => name !== "status" && state !== "ok")
+      .map(([name, state]) => ({ name, state }));
+    return { kind: "not-ready", failing };
+  }
+  if (answer.status >= 200 && answer.status < 300) {
+    throw unexpectedResponse(answer.status, answer.requestId);
+  }
+  throw apiErrorFromResponse(answer.status, answer.body, answer.requestId);
+}

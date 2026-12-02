@@ -1,0 +1,17 @@
+pnpm-lock.yaml
+dist/
+coverage/
+playwright-report/
+test-results/
+src/lib/api/generated/
+openapi.json
+<% if (it.isTanStack) { -%>
+src/routeTree.gen.ts
+<% } -%>
+<% if (it.isMedium) { -%>
+.tanstack/
+<% } -%>
+<% if (it.isHeavy) { -%>
+.next/
+next-env.d.ts
+<% } -%>

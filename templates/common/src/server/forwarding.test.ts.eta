@@ -1,0 +1,85 @@
+// @vitest-environment node
+import {
+  appendForwardedFor,
+  forwardTarget,
+  isRefusedForwardPath,
+  requestIdFor,
+} from "./forwarding";
+
+const API = "http://api.internal:8000";
+
+describe("which paths are forwarded", () => {
+  it.each([
+    ["/api/v1/orders", "http://api.internal:8000/api/v1/orders"],
+    ["/api/v1/orders?page=2&size=10", "http://api.internal:8000/api/v1/orders?page=2&size=10"],
+    ["/health/ready", "http://api.internal:8000/health/ready"],
+    ["/api/v1/a%20b", "http://api.internal:8000/api/v1/a%20b"],
+  ])("forwards %s to the API", (path, target) => {
+    expect(forwardTarget(path, API)?.href).toBe(target);
+  });
+
+  it.each([
+    "/api/../x",
+    "/api/%2e%2e/x",
+    "/api/%2E%2E/x",
+    "/api/..%2fx",
+    "/api/..%5cx",
+    "/api/./x",
+    "/api\\..\\x",
+    "//evil.example/api/x",
+    "/health",
+    "/health/ready/extra",
+    "/apix",
+    "/api",
+    "/api/%zz",
+    "/api/%00",
+    "http://evil.example/api/x",
+  ])("refuses %s", (path) => {
+    expect(forwardTarget(path, API)).toBeUndefined();
+  });
+
+  it("keeps a path prefix in API_URL", () => {
+    expect(forwardTarget("/api/v1/x", "https://example.com/backend/")?.href).toBe(
+      "https://example.com/backend/api/v1/x",
+    );
+  });
+});
+
+describe("paths refused before the server resolves them", () => {
+  it.each(["/api/../x", "/api/%2e%2e/x", "/api/..%2fx", "/health/ready/../x"])(
+    "refuses %s as sent",
+    (rawPath) => {
+      expect(isRefusedForwardPath(rawPath)).toBe(true);
+    },
+  );
+
+  it.each(["/api/v1/orders", "/health/ready", "/", "/orders/../x", "/assets/app.js"])(
+    "leaves %s to the server",
+    (rawPath) => {
+      expect(isRefusedForwardPath(rawPath)).toBe(false);
+    },
+  );
+});
+
+describe("request IDs", () => {
+  it("keeps a well-formed request ID", () => {
+    expect(requestIdFor("abc.DEF_123-x")).toBe("abc.DEF_123-x");
+  });
+
+  it.each(["", "has space", "a".repeat(129), "semi;colon", "new\nline"])(
+    "replaces %j with a new one",
+    (incoming) => {
+      expect(requestIdFor(incoming)).toMatch(/^[0-9a-f]{32}$/);
+    },
+  );
+});
+
+describe("the user's address", () => {
+  it("is appended after the addresses already forwarded", () => {
+    expect(appendForwardedFor("203.0.113.7", "10.0.0.2")).toBe("203.0.113.7, 10.0.0.2");
+  });
+
+  it("starts the list when there is none", () => {
+    expect(appendForwardedFor(undefined, "10.0.0.2")).toBe("10.0.0.2");
+  });
+});

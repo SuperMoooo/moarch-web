@@ -1,0 +1,66 @@
+// The router: the route tree that `pnpm routes` generates from src/routes,
+// plus what every route shares (the query client, the error and not-found
+// pages). Start calls `getRouter` once per request on the server, and once in
+// the browser.
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { createRouter } from "@tanstack/react-router";
+import { getGlobalStartContext } from "@tanstack/react-start";
+import type { ReactElement, ReactNode } from "react";
+
+import { NotFoundPage } from "@/components/errors/not-found-page";
+import { RouteErrorPage } from "@/components/errors/route-error-page";
+import { createQueryClient } from "@/lib/query-client";
+
+import { routeTree } from "./routeTree.gen";
+
+/** The app's router, typed by its routes so links and params are checked. */
+export type AppRouter = ReturnType<typeof createRouter<typeof routeTree>>;
+
+/** The nonce the request middleware gave this response, on the server; none in the browser. */
+function requestNonce(): string | undefined {
+  const context: unknown = getGlobalStartContext();
+  if (
+    typeof context === "object" &&
+    context !== null &&
+    "nonce" in context &&
+    typeof context.nonce === "string"
+  ) {
+    return context.nonce;
+  }
+  return undefined;
+}
+
+interface ProvidersProps {
+  readonly children: ReactNode;
+}
+
+/** The providers around every page, for one query client. */
+function providersFor(queryClient: QueryClient): (props: ProvidersProps) => ReactElement {
+  return function Providers({ children }: ProvidersProps): ReactElement {
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  };
+}
+
+/** A new router, with its own query client so no two requests share data. */
+export function getRouter(): AppRouter {
+  const queryClient = createQueryClient();
+  const nonce = requestNonce();
+  return createRouter({
+    routeTree,
+    context: { queryClient },
+    Wrap: providersFor(queryClient),
+    defaultPreload: "intent",
+    defaultErrorComponent: RouteErrorPage,
+    defaultNotFoundComponent: NotFoundPage,
+    scrollRestoration: true,
+    // Every script and style tag Start renders carries this response's
+    // nonce, which is what lets them run under the CSP.
+    ...(nonce === undefined ? {} : { ssr: { nonce } }),
+  });
+}
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: AppRouter;
+  }
+}

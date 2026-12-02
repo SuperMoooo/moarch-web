@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+<% if (it.isMedium) { -%>
+.tanstack/
+<% } -%>
+<% if (it.isHeavy) { -%>
+.next/
+next-env.d.ts
+<% } -%>
+*.tsbuildinfo
+
+# Tests
+coverage/
+playwright-report/
+test-results/
+
+# Local settings and secrets
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Editors and systems
+.DS_Store
+Thumbs.db

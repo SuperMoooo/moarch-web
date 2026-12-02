@@ -1,0 +1,21 @@
+// Start's entry: the request middleware every request passes through, pages,
+// server functions and the forwarding routes alike (src/server/middleware.ts).
+import { createStart } from "@tanstack/react-start";
+
+import {
+  originCheckMiddleware,
+  requestIdMiddleware,
+  securityHeadersMiddleware,
+  sessionMiddleware,
+} from "./server/middleware";
+
+export const startInstance = createStart(() => ({
+  // The order matters: each wraps the ones after it, so the request ID and
+  // the security headers reach every answer, a refusal included.
+  requestMiddleware: [
+    requestIdMiddleware,
+    securityHeadersMiddleware,
+    originCheckMiddleware,
+    sessionMiddleware,
+  ],
+}));

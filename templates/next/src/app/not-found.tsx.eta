@@ -1,0 +1,9 @@
+// Shown, with status 404, for any path the app has no page for.
+import type { ReactElement } from "react";
+
+import { NotFoundPage } from "@/components/errors/not-found-page";
+
+/** The not-found page. */
+export default function NotFound(): ReactElement {
+  return <NotFoundPage />;
+}

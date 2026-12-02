@@ -1,0 +1,9 @@
+// Forwards every `/api/…` call to API_URL, by the rules in
+// src/server/forwarding.ts. A server route: it has no page.
+import { createFileRoute } from "@tanstack/react-router";
+
+import { forwardRoute } from "@/server/forward-route";
+
+export const Route = createFileRoute("/api/$")({
+  server: { handlers: { ANY: forwardRoute } },
+});

@@ -1,0 +1,117 @@
+# Security
+
+Every response carries this baseline, including 404s, error pages, static
+files and forwarded API responses. It is not optional and costs nothing at
+run time.
+
+## Headers
+
+| Header                      | Value                                      |
+| --------------------------- | ------------------------------------------ |
+| `Content-Security-Policy`   | see below                                  |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains`      |
+| `X-Content-Type-Options`    | `nosniff`                                  |
+| `Referrer-Policy`           | `strict-origin-when-cross-origin`          |
+| `Permissions-Policy`        | `camera=(), microphone=(), geolocation=()` |
+| `X-Frame-Options`           | `DENY`                                     |
+
+<% if (it.isLight) { -%>
+nginx sets them with `add_header … always` in every `location`
+(`nginx.conf.template`); the dev server sets the same ones.
+<% } else { -%>
+The web server sets them in its request middleware<% if (it.isHeavy) { %> (`src/proxy.ts`)<% } else { %> (`src/start.ts`)<% } %>.
+<% } -%>
+
+## Content-Security-Policy
+
+```
+default-src 'self';
+<% if (it.isLight) { -%>
+script-src 'self';
+<% } else { -%>
+script-src 'self' 'nonce-<new per response>' 'strict-dynamic';
+<% } -%>
+style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:; font-src 'self'; connect-src 'self';
+object-src 'none'; base-uri 'self'; form-action 'self';
+frame-ancestors 'none'; upgrade-insecure-requests
+```
+
+- `script-src` never allows `'unsafe-inline'` or `'unsafe-eval'`, so injected
+  markup cannot run script.
+<% if (it.hasWebServer) { -%>
+- **A new nonce for every response.** The framework's own inline scripts carry
+  it. This makes every page render per request: no page is generated once at
+  build time or cached as HTML by a CDN, because a cached page would reuse its
+  nonce. A static-page mode is a later moarch-web option.
+<% } -%>
+- `style-src` allows inline styles: React's `style` attributes and Radix's
+  positioning need them, and no script can run from a style.
+- In development only, the dev server's own needs are added: `ws:` for hot
+  reload<% if (it.isHeavy) { %>, and `'unsafe-eval'` for Next's dev runtime<% } else if (it.isLight) { %>, and a nonce for the hot-reload preamble<% } %>.
+
+## Forwarding to the API
+
+Only `/api/…` and exactly `/health/ready` reach the API, always at `API_URL`:
+the browser can never choose the host.
+
+- A path that climbs out of `/api/` (`..` in any spelling) is answered 400.
+- Only these request headers pass: `Content-Type`, `Content-Length`,
+  `Accept`, `Accept-Language`, `If-None-Match`, `If-Modified-Since`,
+  `X-Request-ID`, `Idempotency-Key`. `Cookie` and `Authorization` are dropped
+  until sign-in decides how sessions work.
+- An `X-Request-ID` that is not `[A-Za-z0-9._-]{1,128}` is replaced.
+- `X-Forwarded-For` gets the caller's address appended; the API decides which
+  entries to trust (moarch-py: `FORWARDED_ALLOW_IPS`).
+<% if (it.isHeavy) { -%>
+- Under `next dev`, `X-Forwarded-For` and `X-Forwarded-Proto` reach the API as
+  the browser sent them: a route handler cannot see the connection, so only
+  the production server (`server.ts`) appends the address and sets the
+  protocol. Keep the development server off the internet.
+<% } -%>
+- `Set-Cookie` and hop-by-hop headers never come back.
+- A body over 10 MB gets 413 `payload_too_large`; no answer within
+  `API_TIMEOUT_MS` gets 504 `api_timeout`; an unreachable API gets 502
+  `api_unreachable`.
+<% if (it.hasWebServer) { -%>
+
+## Origin check
+
+A request other than GET, HEAD or OPTIONS is refused with 403
+`forbidden_origin` unless its `Origin` is exactly `APP_ORIGIN`. A missing or
+`null` Origin is refused too. `X-Forwarded-Host` and `X-Forwarded-Proto` never
+decide it.
+
+A GET passes the check, so anything that changes state must use POST, PUT,
+PATCH or DELETE<% if (it.isMedium) { %>. A server function is a GET unless it
+says otherwise: one that changes state is declared with
+`createServerFn({ method: "POST" })`<% } %>.
+
+## Server-only configuration
+
+`API_URL`, `APP_ORIGIN` and `API_TIMEOUT_MS` live in
+`src/config/server-config.ts`, checked when the server starts. Importing that
+file from browser code fails `pnpm build`, so a server value can never reach
+the bundle.
+<% } -%>
+
+## Dependencies
+
+`pnpm-workspace.yaml` holds pnpm's supply-chain defaults:
+
+- `minimumReleaseAge: 1440`: a version is installed only once it is a day
+  old, so a hijacked release is usually pulled before it reaches you. For an
+  urgent security fix younger than that, add the package to
+  `minimumReleaseAgeExclude` until the day has passed:
+
+  ```yaml
+  minimumReleaseAgeExclude:
+    - next
+  ```
+
+- `strictDepBuilds` with `allowBuilds`: a dependency's install script runs only
+  when listed as allowed; an unlisted one stops the install.
+<% if (it.has.ci) { -%>
+- CI runs `pnpm audit --audit-level high`, and GitHub's dependency review on
+  pull requests of public repositories.
+<% } -%>

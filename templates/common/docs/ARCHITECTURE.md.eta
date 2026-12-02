@@ -1,0 +1,78 @@
+# Architecture
+
+## The shape
+
+<% if (it.isLight) { -%>
+A single-page app: Vite builds static files, and nginx serves them and
+forwards API calls (light framework). There is no server code in production.
+<% } else if (it.isMedium) { -%>
+TanStack Start renders pages on its web server and forwards API calls; the
+browser takes over after the first page (medium framework).
+<% } else { -%>
+Next.js (App Router) renders pages on its web server and forwards API calls;
+the browser takes over after the first page (heavy framework).
+<% } -%>
+
+The data and the business rules live in a separate API. This app never has
+its own database.
+
+```
+src/
+<% if (it.isHeavy) { -%>
+  app/            routes (App Router): thin files that render a feature
+  proxy.ts        what runs before every request: request ID, headers, Origin check
+<% } else { -%>
+  routes/         routes (file-based): thin files that render a feature
+  router.tsx      the router, with the error and not-found pages
+<% } -%>
+  features/<name> one business area: its components, API hooks and tests
+  components/     shared UI: ui/ (the kit), layout/, errors/
+  lib/            shared code: the API client, the query client, helpers
+  config/         typed configuration: what the browser may see<% if (it.hasWebServer) { %>, and what only the server may<% } %>
+<% if (it.hasWebServer) { -%>
+  server/         web-server code: forwarding to the API, request guards
+<% } else { -%>
+  server/         the dev server's forwarding rules (never in the browser bundle)
+<% } -%>
+  testing/        test setup and the mock API (MSW)
+```
+
+## Rules the lint enforces
+
+- **Features never import each other**, and shared code (`components`, `lib`,
+  `config`, `testing`) never imports a feature. A route puts features
+  together. What two features both need moves to `components` or `lib`.
+- **No `any`**, and every function declares its return type (a callback typed
+  by where it is passed is fine).
+- **Direction-neutral Tailwind classes** (`ms-4`, `ps-2`, `text-start`), so the
+  layout also works right to left.
+- **No `dangerouslySetInnerHTML`.**
+
+`pnpm check` is what "done" means, for people, agents and CI alike.
+
+## Calling the API
+
+The browser only calls this app's own origin: `/api/…` and `/health/ready` are
+forwarded to `API_URL`<% if (it.isLight) { %> by the dev server, and by nginx
+in production<% } else { %> by the web server<% } %>. So the browser never needs
+the API's address, the API needs no CORS, and one build runs against any API.
+
+- `src/lib/api/generated` is generated from `openapi.json` by
+  `pnpm api:generate`. Never edit it by hand.
+- Every call goes through `src/lib/api/transport.ts`: a new `X-Request-ID`,
+  an `Idempotency-Key` on writes, and the one retry policy (network errors and
+  502, 503, 504; twice, after 300 ms and 1 s). TanStack Query's own retry is
+  off.
+- Every failure becomes an `ApiError` (`src/lib/api/api-error.ts`) with a
+  `code` to switch on and the `requestId` to quote to support.
+- A feature's `api/` folder wraps the generated functions in query and
+  mutation hooks with `callSdk`.
+
+## Errors
+
+Every route shows the error page for an error it throws, with a reference
+(the request ID, or Next's digest) and never a stack trace. After a deploy, a
+tab whose code files are gone reloads once; a second failure within 10
+seconds shows the error page. Offline, the router itself does a full page
+load first<% if (it.isHeavy) { %> (Next falls back to browser navigation)<% } else { %> (TanStack Router reloads once when a route's code fails)<% } %>,
+so the browser shows its own offline page.

@@ -1,0 +1,48 @@
+// @vitest-environment node
+import { ServerConfigError, readServerConfig } from "./server-config";
+
+const VALID = { API_URL: "https://api.example.com/", APP_ORIGIN: "https://app.example.com" };
+
+describe("the server's configuration", () => {
+  it("reads the API's address without a trailing slash, and the app's origin", () => {
+    const config = readServerConfig({ ...VALID, NODE_ENV: "production" });
+
+    expect(config).toEqual({
+      apiUrl: "https://api.example.com",
+      appOrigin: "https://app.example.com",
+      apiTimeoutMs: 30_000,
+    });
+  });
+
+  it("stops with a message naming API_URL when it is missing", () => {
+    expect(() => readServerConfig({ APP_ORIGIN: VALID.APP_ORIGIN })).toThrow(/API_URL is missing/);
+  });
+
+  it.each(["not a url", "ftp://api.example.com", "javascript:alert(1)"])(
+    "refuses API_URL=%s",
+    (apiUrl) => {
+      expect(() => readServerConfig({ ...VALID, API_URL: apiUrl })).toThrow(/API_URL is not valid/);
+    },
+  );
+
+  it("requires APP_ORIGIN in production", () => {
+    expect(() => readServerConfig({ API_URL: VALID.API_URL, NODE_ENV: "production" })).toThrow(
+      ServerConfigError,
+    );
+  });
+
+  it("uses the dev server as APP_ORIGIN in development", () => {
+    expect(readServerConfig({ API_URL: VALID.API_URL }).appOrigin).toBe("http://localhost:3000");
+  });
+
+  it("keeps only the scheme, host and port of APP_ORIGIN", () => {
+    const config = readServerConfig({ ...VALID, APP_ORIGIN: "https://app.example.com:8443/home" });
+
+    expect(config.appOrigin).toBe("https://app.example.com:8443");
+  });
+
+  it("reads API_TIMEOUT_MS as milliseconds and refuses a non-positive one", () => {
+    expect(readServerConfig({ ...VALID, API_TIMEOUT_MS: "1000" }).apiTimeoutMs).toBe(1_000);
+    expect(() => readServerConfig({ ...VALID, API_TIMEOUT_MS: "0" })).toThrow(/API_TIMEOUT_MS/);
+  });
+});

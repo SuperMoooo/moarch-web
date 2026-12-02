@@ -1,0 +1,42 @@
+# The checks every push and pull request must pass: the same `pnpm check` the
+# editor, the git hooks and agents run, then the build<% if (it.has.e2e) { %>, the end-to-end tests<% } %>,
+# the generated API client and the dependency audit.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm api:check
+      - run: pnpm build
+<% if (it.has.e2e) { -%>
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+<% } -%>
+      - run: pnpm audit --audit-level high
+
+  dependency-review:
+    # GitHub's dependency review is free only on public repositories.
+    if: github.event_name == 'pull_request' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high

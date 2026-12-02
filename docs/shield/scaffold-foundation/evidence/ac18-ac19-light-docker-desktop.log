@@ -1,0 +1,36 @@
+Round 2, 2026-12-01, Windows 11, Docker Desktop 29.9.2 (Linux containers).
+Command: MOARCH_WEB_DOCKER_DESKTOP=1 MOARCH_WEB_SCAFFOLD_FRAMEWORK=vite pnpm exec vitest run --project scaffold tests/scaffold/docker-desktop.test.ts
+Test file: tests/scaffold/docker-desktop.test.ts (added by EDITH; docker.test.ts needs --network host on Linux)
+Image: built from `moarch-web init shop --framework vite --all`'s Dockerfile (nginxinc/nginx-unprivileged), run with -p 18080:8080.
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+
+passed (12):
+  puts the security headers on every kind of response (AC19)
+      / (200), /assets/x.js (404), a built script (200), /api/v1/ping (200), /health/ready (200),
+      /api/../x (400), /no/such/route (200, the app), an 11 MB POST (413): CSP directives, no unsafe-inline/unsafe-eval
+      in script-src, script-src 'self', HSTS, nosniff, Referrer-Policy, Permissions-Policy, X-Frame-Options DENY
+  serves index.html as no-cache, /assets/<hashed>.js as "public, max-age=31536000, immutable", and a missing asset as a 404 that is not the app (AC18)
+  forwards /api/... and /health/ready, and not /health (AC18)
+  refuses /api/../x, /api/%2e%2e/x, /api/..%2fx with 400 bad_path; the stub receives nothing outside /api/ (AC18)
+  drops Cookie, Authorization and X-Evil; X-Forwarded-For = "203.0.113.7, <client address>"; a malformed X-Request-ID is replaced (AC18)
+  answers an 11 MB body with 413 payload_too_large with X-Request-ID, declared and chunked (AC18)
+  answers an API slower than API_TIMEOUT_MS=1000 with 504 api_timeout (AC18)  [stub reached by IPv4 address]
+  answers a stopped API with 502 api_unreachable (AC18)
+  refuses to start without API_URL, naming it (AC18)
+
+failed (1):
+  does not let a cache keep a missing asset's 404 for a year
+      AssertionError: expected 'public, max-age=31536000, immutable' not to contain 'immutable'
+      (curl -i /assets/x.js -> 404 with Cache-Control: public, max-age=31536000, immutable)
+
+Notes:
+  - One earlier run of the same file hung after the chunked 11 MB 413 case (no further request reached nginx) and was killed
+    after several minutes; the rerun passed all those cases. Treated as a flake of the probe on Docker Desktop's port proxy.
+  - With API_URL=http://host.docker.internal:<port> (two addresses: 192.168.65.254 and an unreachable IPv6 one) a slow API
+    answers 502 api_unreachable instead of 504: nginx retries a timed-out GET on the next address, which fails to connect.
+    nginx error log:
+      upstream timed out (110) ... upstream: "http://192.168.65.254:19999/api/v1/slow"
+      connect() to [fdc4:f303:9324::254]:19999 failed (101: Network unreachable) ... upstream: "http://[fdc4:f303:9324::254]:19999/api/v1/slow"
+    response: HTTP/1.1 502, {"error":{"code":"api_unreachable","message":"The API could not be reached."}}

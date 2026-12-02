@@ -1,0 +1,76 @@
+# Deploy
+
+## Configuration
+
+- `API_URL`: the API's address, read when <% if (it.isLight) { %>the container<% } else { %>the server<% } %> starts, so one build
+  runs against any API.<% if (it.isLight) { %> An origin only (scheme, host and port): nginx appends
+  each request's path.<% } %>
+<% if (it.hasWebServer) { -%>
+- `APP_ORIGIN`: this app's own origin, such as `https://app.example.com`.
+  Required in production.
+<% } -%>
+- `API_TIMEOUT_MS`: how long to wait for the API, in milliseconds (default
+  30000).
+<% if (it.isHeavy) { -%>
+- `DEPLOYMENT_ID`, at build time: names this deploy, so a tab running an older
+  one reloads. It falls back to the git commit, then the build time.
+<% } -%>
+
+<% if (it.isLight) { -%>
+## The Docker image
+
+The image builds the app, then serves it with nginx, which also forwards
+`/api/…` and `/health/ready` to `API_URL` and sets the security headers.
+
+```bash
+docker build -t <%= it.name %> .
+docker run -p 8080:8080 -e API_URL=https://api.example.com <%= it.name %>
+```
+
+- The container refuses to start when `API_URL` is unset or not an http(s)
+  URL, and says so.
+- `index.html` is served with `Cache-Control: no-cache`, and `/assets/*` with
+  `public, max-age=31536000, immutable`; a missing asset is a 404, never the
+  app.
+- Every other path serves the app, which shows its not-found page: a static
+  host answers 200 for an unknown path.
+- The health check requests `/`, so the app never shows as down just because
+  the API is.
+
+A host without a server that can forward `/api` (GitHub Pages, a bare bucket)
+cannot run this app; any host that runs the image, or an equivalent nginx, can.
+<% } else { -%>
+## Running
+
+```bash
+pnpm build
+API_URL=https://api.example.com APP_ORIGIN=https://app.example.com pnpm start
+```
+
+The server refuses to start when `API_URL` or `APP_ORIGIN` is missing or not a
+URL, naming the variable. `pnpm build` needs neither.
+<% if (it.has.docker) { -%>
+
+## The Docker image
+
+```bash
+docker build -t <%= it.name %> .
+docker run -p 3000:3000 -e API_URL=https://api.example.com -e APP_ORIGIN=https://app.example.com <%= it.name %>
+```
+
+The health check requests `/`, so the app never shows as down just because the
+API is.
+<% } -%>
+
+Every page renders per request (the CSP nonce, docs/SECURITY.md): put no CDN
+HTML cache in front of it. Static files can be cached forever.
+<% } -%>
+<% if (it.has.ci) { -%>
+
+## CI
+
+`.github/workflows/ci.yml` runs `pnpm check`, the build<% if (it.has.e2e) { %>, the end-to-end tests<% } %>,
+`pnpm api:check` and `pnpm audit`. GitHub only runs workflows from the
+repository's root `.github/`: in a monorepo, move it there and set the
+working directory.
+<% } -%>

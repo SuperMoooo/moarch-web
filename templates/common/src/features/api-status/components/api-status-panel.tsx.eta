@@ -1,0 +1,136 @@
+<% if (it.isHeavy) { -%>
+"use client";
+
+<% } -%>
+// The home page's panel: whether the API answers, and whether it is ready.
+//
+// It fetches in the browser only (a query never runs during a server
+// render), and checks again every 30 seconds, when the window regains focus
+// and when the connection comes back.
+import { useQuery } from "@tanstack/react-query";
+import type { ReactElement, ReactNode } from "react";
+
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isApiError } from "@/lib/api/api-error";
+import { cn } from "@/lib/cn";
+import { useOnlineStatus } from "@/lib/use-online-status";
+
+import { readApiStatus, type ApiStatus } from "../api/read-api-status";
+
+const REFRESH_EVERY_MS = 30_000;
+
+type Tone = "success" | "warning" | "danger" | "muted";
+
+const TONE_DOT: Record<Tone, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-destructive",
+  muted: "bg-muted-foreground",
+};
+
+interface PanelProps {
+  readonly title: string;
+  readonly tone: Tone;
+  readonly description: string;
+  readonly children?: ReactNode;
+}
+
+function StatusCard({ title, tone, description, children }: PanelProps): ReactElement {
+  return (
+    <Card aria-live="polite">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <span aria-hidden className={cn("size-2.5 rounded-full", TONE_DOT[tone])} />
+          {title}
+        </CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      {children === undefined ? null : <CardContent>{children}</CardContent>}
+    </Card>
+  );
+}
+
+function AnsweredStatus({ status }: { readonly status: ApiStatus }): ReactElement {
+  switch (status.kind) {
+    case "ready":
+      return (
+        <StatusCard
+          title="Ready"
+          tone="success"
+          description="The API is up and can reach everything it depends on."
+        />
+      );
+    case "not-ready":
+      return (
+        <StatusCard
+          title="Not ready"
+          tone="warning"
+          description="The API is up, but something it depends on is not."
+        >
+          <ul className="flex flex-col gap-1">
+            {status.failing.map((dependency) => (
+              <li key={dependency.name}>
+                <span className="font-medium">{dependency.name}</span>: {dependency.state}
+              </li>
+            ))}
+          </ul>
+        </StatusCard>
+      );
+    case "not-available":
+      return (
+        <StatusCard
+          title="Not available"
+          tone="muted"
+          description="The API has no readiness check at /health/ready."
+        />
+      );
+  }
+}
+
+/** The API's status, as the home page shows it. */
+export function ApiStatusPanel(): ReactElement {
+  const isOnline = useOnlineStatus();
+  const status = useQuery({
+    queryKey: ["api-status"],
+    queryFn: ({ signal }) => readApiStatus(signal),
+    refetchInterval: REFRESH_EVERY_MS,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+
+  if (!isOnline) {
+    return (
+      <StatusCard
+        title="You're offline"
+        tone="muted"
+        description="The status will update when the connection comes back."
+      />
+    );
+  }
+  if (status.isPending) {
+    return (
+      <Card aria-busy="true" aria-label="Checking the API">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-4 w-64" />
+      </Card>
+    );
+  }
+  if (status.isError) {
+    const requestId = isApiError(status.error) ? status.error.requestId : undefined;
+    return (
+      <StatusCard
+        title="Unreachable"
+        tone="danger"
+        description="The app could not get an answer from the API."
+      >
+        {requestId === undefined || requestId === "" ? null : (
+          <p className="text-muted-foreground">
+            Request ID: <code className="font-mono text-foreground">{requestId}</code>
+          </p>
+        )}
+      </StatusCard>
+    );
+  }
+  return <AnsweredStatus status={status.data} />;
+}

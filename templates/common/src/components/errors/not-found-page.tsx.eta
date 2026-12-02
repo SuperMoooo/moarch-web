@@ -1,0 +1,14 @@
+// The page for an address the app has no route for.
+import type { ReactElement } from "react";
+
+/** Shown for any unknown path. */
+export function NotFoundPage(): ReactElement {
+  return (
+    <section className="mx-auto flex max-w-xl flex-col gap-3 py-16">
+      <h1 className="text-2xl font-semibold">Page not found</h1>
+      <p className="text-muted-foreground">
+        There is nothing at this address. Check the link, or go back home.
+      </p>
+    </section>
+  );
+}
