@@ -76,7 +76,7 @@ fix there changes light too, and A4 then attacks the result.
 
 | # | Brief | Depends on | Ultron | Status |
 |---|---|---|---|---|
-| B0 | scaffold-foundation ([folder](../scaffold-foundation/)) | — | dropped round 3 | on the line (on `main`, Vision round 2 next) |
+| B0 | scaffold-foundation ([folder](../scaffold-foundation/)) | — | dropped round 3 | on the line (worthy; HERBIE, then FRIDAY checks CI on `main`) |
 | B1 | steady-check | B0 | no | waiting |
 | B2 | npm-release | B1 | yes | waiting |
 
@@ -128,3 +128,24 @@ Windows; a tarball missing `templates/` fails the workflow.
   upstream-watch token in moarch-web's own `.github/workflows/upstream-watch.yml`
   and `scripts/upstream-watch.ts`, is in no area. It is the repo's own CI, not
   generated code.
+- 2026-12-02, from Vision (scaffold-foundation): V18, `update` prints "Wrote
+  <path>" before it writes (`src/commands/update.ts:369`). In A1's code.
+- 2026-12-02, from Vision (scaffold-foundation): V19, `update` crashes with a
+  stack trace after writing when `package.json` is not valid JSON
+  (`src/commands/update.ts:136`; also `src/commands/doctor.ts:124`). In A1's
+  code.
+- 2026-12-02, from Vision (scaffold-foundation): V20, `init` writes `.env` and
+  `.moarch-web.yaml` outside the `FilePlan`, so a failed write leaves the
+  project without a manifest (`src/commands/init.ts:310`, `:316`; also
+  `doctor --fix` at `src/commands/doctor.ts:255`). In A1's code.
+- 2026-12-02, from Vision (scaffold-foundation): nits N1, N3, N4, N5 in
+  `scaffold-foundation/review.md`.
+- 2026-12-02, from HERBIE (scaffold-foundation): H6, one base class for the
+  errors a person can act on, caught once in `runProgram` (`src/cli.ts`), and
+  `no-restricted-imports` in `eslint.config.ts` for `node:fs` writes outside
+  `src/file-plan.ts`. Closes the kind behind V19 and V20; fits A1's fix brief.
+- 2026-12-02, from HERBIE (scaffold-foundation): H7, `src/manifest.ts:212-218`
+  names every read failure "no manifest"; read through `readIfExists` and
+  name other errors as they are.
+- 2026-12-02, from HERBIE (scaffold-foundation): H8, `pascalCase` in
+  `src/feature.ts:49` repeats `capitalize` in `src/naming.ts:87`.
