@@ -1,0 +1,20 @@
+$ (cwd C:\) node scripts/package-check.ts   # after pnpm build, clean checkout
+The package holds the expected 136 files.
+exit 0
+
+$ touch templates/vite/stray.local dist/chunk-old.mjs; node scripts/package-check.ts
+The package does not hold the expected files.
+unexpected:
+  dist/chunk-old.mjs
+  templates/vite/stray.local
+exit 1
+
+$ mv dist dist.bak; node scripts/package-check.ts
+The package does not hold the expected files.
+missing:
+  dist/cli.mjs
+exit 1
+
+$ restored; node scripts/package-check.ts
+The package holds the expected 136 files.
+exit 0

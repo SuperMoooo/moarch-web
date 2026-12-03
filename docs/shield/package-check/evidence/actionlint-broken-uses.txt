@@ -1,0 +1,7 @@
+# throwaway git repository holding a copy of .github/workflows/, release.yml edited to call packge.yml
+$ actionlint .github/workflows/release.yml
+.github/workflows/release.yml:38:11: could not read reusable workflow file for "./.github/workflows/packge.yml": open <throwaway>\.github\workflows\packge.yml: The system cannot find the file specified. [workflow-call]
+   |
+38 |     uses: ./.github/workflows/packge.yml
+   |           ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+exit 1

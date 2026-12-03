@@ -1,0 +1,5 @@
+$ actionlint -version
+1.7.12
+
+$ actionlint   # in the repository, every file in .github/workflows/
+exit 0

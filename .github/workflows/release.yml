@@ -1,9 +1,10 @@
 name: Release
 
-# Pushing a tag `v1.2.3` checks that version, packs it, installs the tarball
-# on Ubuntu and Windows and runs it, then stages it on npm. A staged version
-# is not public until a maintainer approves it on npmjs.com (Staged Packages)
-# with two-factor authentication, so CI alone can never put a version live.
+# Pushing a tag `v1.2.3` checks that version, packs it and installs the
+# tarball on Ubuntu and Windows and runs it (package.yml), then stages it on
+# npm. A staged version is not public until a maintainer approves it on
+# npmjs.com (Staged Packages) with two-factor authentication, so CI alone can
+# never put a version live.
 on:
   push:
     tags: ["v*"]
@@ -12,8 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  pack:
-    name: check and pack
+  verify:
+    name: check the tagged commit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -28,50 +29,18 @@ jobs:
       - name: Tag matches package.json version
         run: test "v$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME}"
       - run: pnpm check
-      - run: pnpm build
-      - run: npm pack --pack-destination release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: package
-          path: release/*.tgz
-          if-no-files-found: error
 
-  smoke:
-    name: install and run the tarball (${{ matrix.os }})
-    needs: pack
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      # Only .nvmrc: the test installs the tarball, never this checkout, so a
-      # file missing from package.json's `files` fails here.
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-          sparse-checkout: .nvmrc
-          sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .nvmrc
-      - uses: actions/download-artifact@v4
-        with:
-          name: package
-          path: artifact
-      - name: Install the tarball in an empty project and run it
-        shell: bash
-        run: |
-          mkdir try && cd try
-          npm init -y > /dev/null
-          npm install ../artifact/*.tgz
-          test "$(npx moarch-web --version)" = "${GITHUB_REF_NAME#v}"
-          # Renders every template in memory and writes nothing.
-          npx moarch-web init shop --framework vite --dry-run
+  # Packs, checks the file list and smoke-tests the tarball on Ubuntu and
+  # Windows: the same workflow every pull request runs. It uploads the
+  # artifact `package` that publish stages.
+  package:
+    needs: verify
+    uses: ./.github/workflows/package.yml
 
+  # Stays in this file: the trusted publisher on npmjs.com names release.yml.
   publish:
     name: stage on npm
-    needs: smoke
+    needs: package
     runs-on: ubuntu-latest
     environment: npm
     permissions:
