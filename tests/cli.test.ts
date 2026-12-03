@@ -20,7 +20,7 @@ describe("the moarch-web command", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.output.trim()).toBe(packageJson.version);
-    expect(packageJson.version).toBe("0.1.0");
+    expect(packageJson.version).toBe("0.1.1");
   });
 
   it("lists its commands for --help", async () => {

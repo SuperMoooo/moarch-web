@@ -1,6 +1,6 @@
 {
   "name": "moarch-web",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Scaffold and grow React web apps (Vite, TanStack Start or Next.js) on Tailwind and TypeScript, in one set of conventions.",
   "license": "MIT",
   "type": "module",
