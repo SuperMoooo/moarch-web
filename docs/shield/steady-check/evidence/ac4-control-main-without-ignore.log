@@ -1,0 +1,13 @@
+# AC4 control: same probe file on main (261b0b1, before the change), pnpm check, 2026-12-03T08:32:32+00:00
+$ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
+$ tsc --noEmit
+$ eslint . --max-warnings 0
+
+C:\Users\andre\AppData\Local\Temp\claude\s\112061721093\scratchpad\main-wt\docs\shield\scaffold-hardening\proofs\A1\probe.test.ts
+  0:0  error  Parsing error: C:\Users\andre\AppData\Local\Temp\claude\s\112061721093\scratchpad\main-wt\docs\shield\scaffold-hardening\proofs\A1\probe.test.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject
+
+✖ 1 problem (1 error, 0 warnings)
+
+[ELIFECYCLE] Command failed with exit code 1.
+[ELIFECYCLE] Command failed with exit code 1.
+pnpm check exit=1

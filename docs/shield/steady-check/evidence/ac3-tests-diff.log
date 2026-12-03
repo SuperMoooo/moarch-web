@@ -1,0 +1,21 @@
+# AC3: files under tests/ changed or added since main (261b0b1), 2026-12-03T08:36:31+00:00
+## git diff main --stat -- tests/
+ tests/cli.test.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+## untracked under tests/
+tests/lint-ignores.test.ts
+## git diff main -- tests/
+diff --git a/tests/cli.test.ts b/tests/cli.test.ts
+index e6fbaf8..efc8077 100644
+--- a/tests/cli.test.ts
++++ b/tests/cli.test.ts
+@@ -20,7 +20,7 @@ describe("the moarch-web command", () => {
+ 
+     expect(result.exitCode).toBe(0);
+     expect(result.output.trim()).toBe(packageJson.version);
+-    expect(packageJson.version).toBe("0.1.0");
++    expect(packageJson.version).toBe("0.1.1");
+   });
+ 
+   it("lists its commands for --help", async () => {
+## fast suite count: main worktree 27 files / 384 tests; feature 28 files / 387 tests (pnpm test, Windows 11, this run). Main's Windows CI run 46979851876 also reports 384.

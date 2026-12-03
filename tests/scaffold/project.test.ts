@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readManifest } from "../../src/manifest.ts";
 import { defaultChecklist } from "../../src/options.ts";
 import { renderCatalog } from "../../src/scaffold.ts";
+import { MOARCH_WEB_VERSION } from "../../src/version.ts";
 import { ORDERS_API } from "../fixtures/orders-api.ts";
 import { addBrowserFixtures } from "./fixtures.ts";
 import {
@@ -98,7 +99,7 @@ describe(`a project made with --all on ${FRAMEWORK}`, () => {
       name: "shop",
       framework: FRAMEWORK,
       features: [],
-      generatedWith: "0.1.0",
+      generatedWith: MOARCH_WEB_VERSION,
     });
     expect([...manifest.options].sort()).toEqual([...ALL_OPTIONS].sort());
     expect(Object.keys(manifest.hashes).sort()).toEqual([...catalogPaths].sort());

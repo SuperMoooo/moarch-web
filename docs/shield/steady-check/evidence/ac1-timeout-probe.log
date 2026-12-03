@@ -1,0 +1,7 @@
+# AC1 behaviour: a temporary tests/zz-edith-timeout-probe.test.ts (11 s async beforeAll, 6 s async test), 2026-12-03T08:34:00+00:00. Removed after the run.
+## /c/Mo/projects/tools/moarch-web
+ ✓ |fast| tests/zz-edith-timeout-probe.test.ts > fast-suite timeout probe > an async test may run 6 s 6009ms
+      Tests  1 passed (1)
+## /c/Users/andre/AppData/Local/Temp/claude/s/112061721093/scratchpad/main-wt
+HookTimeoutError: Hook timed out in 10000ms.
+      Tests  1 skipped (1)

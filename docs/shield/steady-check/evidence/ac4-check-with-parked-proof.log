@@ -1,0 +1,22 @@
+# AC4: pnpm check with docs/shield/scaffold-hardening/proofs/A1/probe.test.ts present (feature/steady-check working tree), 2026-12-03T08:31:58+00:00
+total 1
+drwxr-xr-x 1 andre 197609   0 Dec  3 08:31 .
+drwxr-xr-x 1 andre 197609   0 Dec  3 08:31 ..
+-rw-r--r-- 1 andre 197609 185 Dec  3 08:31 probe.test.ts
+$ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
+$ tsc --noEmit
+$ eslint . --max-warnings 0
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ vitest run --project fast
+
+ RUN  v5.1.2 C:/Mo/projects/tools/moarch-web
+
+
+ Test Files  28 passed (28)
+      Tests  387 passed (387)
+   Start at  08:32:14
+   Duration  11.54s (tests 87%, import 10%, transform 2%, worker 1%)
+
+pnpm check exit=0

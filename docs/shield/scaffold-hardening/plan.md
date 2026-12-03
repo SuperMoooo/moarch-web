@@ -77,7 +77,7 @@ fix there changes light too, and A4 then attacks the result.
 | # | Brief | Depends on | Ultron | Status |
 |---|---|---|---|---|
 | B0 | scaffold-foundation ([folder](../scaffold-foundation/)) | — | dropped round 3 | shipped (CI green on `main` at `ecc3077`) |
-| B1 | steady-check | B0 | no | waiting |
+| B1 | [steady-check](../steady-check/) | B0 | no | shipped (straight to `main`, user 2026-12-03) |
 | B2 | npm-release | B1 | yes | workflow prepared outside the line (user, 2026-12-02); not yet run |
 
 Fix briefs are added here after each area's audit is sorted.
@@ -116,9 +116,10 @@ publishing, it packs the tarball, installs it in an empty folder on Ubuntu and
 Windows, and runs `moarch-web --version` and `init --dry-run` from it, so a
 file missing from `files` fails the release instead of reaching users. The
 README says how to install and run it.
-Done when: pushing the tag for 0.1.0 publishes it on npm with provenance;
-`npx moarch-web@0.1.0 init shop --framework vite --dry-run` works on Ubuntu and
-Windows; a tarball missing `templates/` fails the workflow.
+Done when: pushing the tag for 0.1.1 publishes it on npm with provenance;
+`npx moarch-web@0.1.1 init shop --framework vite --dry-run` works on Ubuntu and
+Windows; a tarball missing `templates/` fails the workflow. (0.1.1, not 0.1.0:
+B1 bumped the version, and 0.1.0 is never published. User, 2026-12-03.)
 
 Prepared on 2026-12-02 at the user's request, outside the line:
 `.github/workflows/release.yml` stages the version with `npm stage publish`
@@ -127,7 +128,8 @@ on npmjs.com with two-factor authentication. The trusted publisher on npmjs.com
 allows only `npm stage publish`, with the environment `npm`. The smoke test was
 run by hand on Windows (the packed tarball installs, prints `0.1.0`, and
 `init --dry-run` works; a tarball without `templates/` exits 1). Still to do on
-the line: EDITH and Ultron on the workflow, and the first tagged run.
+the line: EDITH and Ultron on the workflow, and the first tagged run. That smoke
+test ran on 0.1.0; the tagged run checks 0.1.1.
 
 ## Later
 - 2026-12-02, from Fury (scaffold-hardening): the generated `api-error` reads
@@ -163,3 +165,20 @@ the line: EDITH and Ultron on the workflow, and the first tagged run.
   the long path; whether real users meet this is open.
 - 2026-12-02, from HERBIE (scaffold-foundation): H8, `pascalCase` in
   `src/feature.ts:49` repeats `capitalize` in `src/naming.ts:87`.
+- 2026-12-03, from the spec review (steady-check): `src/processes.ts` has no
+  kill or timeout, so a test that times out leaves its child process running,
+  and on Windows the orphan can lock its temp folder (EBUSY in the
+  `afterEach` cleanup). In A1's code.
+- 2026-12-03, from Vision (steady-check): V3, the evidence logs in
+  `steady-check/evidence/` carry this machine's user-profile path and an
+  `ls -la` listing, in a public repository. Accepted by the user.
+- 2026-12-03, from Vision (steady-check): nits N1–N4 in
+  `steady-check/review.md`. Accepted by the user.
+- 2026-12-03, from JARVIS (steady-check): `corepack pnpm check` fails on the
+  maintainer's machine, because corepack's pnpm is 12.23.0 and the inner
+  `pnpm typecheck` refuses the 11.29.0 that `packageManager` pins. AGENTS.md
+  says "`corepack pnpm` works without a global install", which no longer
+  holds there.
+- 2026-12-03, from JARVIS (steady-check): the first `isPathIgnored` call in
+  `tests/lint-ignores.test.ts` takes about 1.5–2 s while ESLint loads
+  `eslint.config.ts`.

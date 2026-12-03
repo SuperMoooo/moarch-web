@@ -1,0 +1,75 @@
+# Round 2, 2026-12-03, Windows 11 local, Node 24.21.0, pnpm 11.29.0.
+# V1 fix: tests/scaffold/project.test.ts expects generatedWith: MOARCH_WEB_VERSION.
+# Light (vite) only. Medium, heavy and the Ubuntu jobs run in CI after the push (AC7).
+
+$ pnpm build; node dist/cli.mjs --version
+0.1.1
+
+$ (x3) MOARCH_WEB_SCAFFOLD_FRAMEWORK=vite pnpm exec vitest run --project scaffold tests/scaffold/project.test.ts -t "records every catalog file"
+=== run 1 ===
+
+ RUN  v5.1.2 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 37 skipped (38)
+   Start at  09:03:15
+   Duration  41.65s (tests 99%)
+
+EXIT=0
+=== run 2 ===
+
+ RUN  v5.1.2 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 37 skipped (38)
+   Start at  09:04:00
+   Duration  64.47s (tests 99%)
+
+EXIT=0
+=== run 3 ===
+
+ RUN  v5.1.2 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 37 skipped (38)
+   Start at  09:05:06
+   Duration  29.72s (tests 99%)
+
+EXIT=0
+
+# Mutation: dist/cli.mjs edited so the built CLI stamps 0.1.0 while package.json says 0.1.1
+# (const MOARCH_WEB_VERSION = "0.1.0"), same command once, then dist rebuilt (--version prints 0.1.1 again).
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |scaffold| tests/scaffold/project.test.ts > a project made with --all on vite > records every catalog file's hash, and none for what is generated later (AC10)
+AssertionError: expected { name: 'shop', …(5) } to match object { name: 'shop', …(3) }
+(92 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "features": [],
+    "framework": "vite",
+-   "generatedWith": "0.1.1",
++   "generatedWith": "0.1.0",
+    "name": "shop",
+  }
+
+ ❯ tests/scaffold/project.test.ts:98:22
+     96|     }).map((file) => file.path);
+     97|
+     98|     expect(manifest).toMatchObject({
+       |                      ^
+     99|       name: "shop",
+    100|       framework: FRAMEWORK,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 37 skipped (38)
+EXIT=1

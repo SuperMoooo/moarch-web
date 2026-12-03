@@ -1,0 +1,18 @@
+# AC5 mutation 1: tests/lint-ignores.test.ts against main's eslint.config.ts (no proofs ignore), 2026-12-03T08:33:27+00:00
+ × |fast| tests/lint-ignores.test.ts > eslint ignores > skips a proof test parked under an initiative's proofs folder 1095ms
+ ✓ |fast| tests/lint-ignores.test.ts > eslint ignores > still lints the test suite 1ms
+ ✓ |fast| tests/lint-ignores.test.ts > eslint ignores > still lints a TypeScript file elsewhere under docs/ 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected false to be true // Object.is equality
+- Expected
++ Received
+      Tests  1 failed | 2 passed (3)
+
+# AC5 mutation 2: ignore broadened to all of docs/
+10:  { ignores: ["dist/", "node_modules/", "templates/", "upstream/", "coverage/", "docs/"] },
+ ✓ |fast| tests/lint-ignores.test.ts > eslint ignores > skips a proof test parked under an initiative's proofs folder 592ms
+ ✓ |fast| tests/lint-ignores.test.ts > eslint ignores > still lints the test suite 602ms
+ × |fast| tests/lint-ignores.test.ts > eslint ignores > still lints a TypeScript file elsewhere under docs/ 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected true to be false // Object.is equality
+      Tests  1 failed | 2 passed (3)

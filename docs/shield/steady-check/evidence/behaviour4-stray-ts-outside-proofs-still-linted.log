@@ -1,0 +1,15 @@
+# Behaviour 3 and 4: eslint . with parked proofs at three depths and one stray .ts outside proofs/, 2026-12-03T08:33:00+00:00
+docs/shield/scaffold-hardening/proofs/A1/nested/deeper/deep.test.ts
+docs/shield/scaffold-hardening/proofs/A1/probe.test.ts
+docs/shield/scaffold-hardening/proofs/top-level.ts
+docs/shield/scaffold-hardening/stray.ts
+--- pnpm lint
+$ eslint . --max-warnings 0
+
+C:\Mo\projects\tools\moarch-web\docs\shield\scaffold-hardening\stray.ts
+  0:0  error  Parsing error: C:\Mo\projects\tools\moarch-web\docs\shield\scaffold-hardening\stray.ts was not found by the project service. Consider either including it in the tsconfig.json or including it in allowDefaultProject
+
+✖ 1 problem (1 error, 0 warnings)
+
+[ELIFECYCLE] Command failed with exit code 1.
+pnpm lint exit=1

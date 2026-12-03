@@ -1,0 +1,17 @@
+# AC1 / Behaviour 1: temporary tests/zz-edith-timeout-probe2.test.ts (a 6 s async test, a hanging async test), 2026-12-03T08:34:39+00:00. Removed after the run.
+## /c/Mo/projects/tools/moarch-web
+ ✓ |fast| tests/zz-edith-timeout-probe2.test.ts > fast-suite timeout probe 2 > an async test may run 6 s 6008ms
+ × |fast| tests/zz-edith-timeout-probe2.test.ts > fast-suite timeout probe 2 > an async test that hangs 30009ms
+   → Test timed out in 30000ms.
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+TestTimeoutError: Test timed out in 30000ms.
+      Tests  1 failed | 1 passed (2)
+## /c/Users/andre/AppData/Local/Temp/claude/s/112061721093/scratchpad/main-wt
+ × |fast| tests/zz-edith-timeout-probe2.test.ts > fast-suite timeout probe 2 > an async test may run 6 s 5013ms
+   → Test timed out in 5000ms.
+ × |fast| tests/zz-edith-timeout-probe2.test.ts > fast-suite timeout probe 2 > an async test that hangs 5012ms
+   → Test timed out in 5000ms.
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+TestTimeoutError: Test timed out in 5000ms.
+TestTimeoutError: Test timed out in 5000ms.
+      Tests  2 failed (2)

@@ -1,0 +1,46 @@
+# Round 2, 2026-12-03. git diff main -- tests/ plus untracked files under tests/
+$ git diff main --stat -- tests/
+ tests/cli.test.ts              | 2 +-
+ tests/scaffold/project.test.ts | 3 ++-
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+$ git diff main -- tests/
+diff --git a/tests/cli.test.ts b/tests/cli.test.ts
+index e6fbaf8..efc8077 100644
+--- a/tests/cli.test.ts
++++ b/tests/cli.test.ts
+@@ -20,7 +20,7 @@ describe("the moarch-web command", () => {
+ 
+     expect(result.exitCode).toBe(0);
+     expect(result.output.trim()).toBe(packageJson.version);
+-    expect(packageJson.version).toBe("0.1.0");
++    expect(packageJson.version).toBe("0.1.1");
+   });
+ 
+   it("lists its commands for --help", async () => {
+diff --git a/tests/scaffold/project.test.ts b/tests/scaffold/project.test.ts
+index 7d803d7..cb0f332 100644
+--- a/tests/scaffold/project.test.ts
++++ b/tests/scaffold/project.test.ts
+@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
+ import { readManifest } from "../../src/manifest.ts";
+ import { defaultChecklist } from "../../src/options.ts";
+ import { renderCatalog } from "../../src/scaffold.ts";
++import { MOARCH_WEB_VERSION } from "../../src/version.ts";
+ import { ORDERS_API } from "../fixtures/orders-api.ts";
+ import { addBrowserFixtures } from "./fixtures.ts";
+ import {
+@@ -98,7 +99,7 @@ describe(`a project made with --all on ${FRAMEWORK}`, () => {
+       name: "shop",
+       framework: FRAMEWORK,
+       features: [],
+-      generatedWith: "0.1.0",
++      generatedWith: MOARCH_WEB_VERSION,
+     });
+     expect([...manifest.options].sort()).toEqual([...ALL_OPTIONS].sort());
+     expect(Object.keys(manifest.hashes).sort()).toEqual([...catalogPaths].sort());
+
+$ git ls-files --others --exclude-standard tests/
+tests/lint-ignores.test.ts
+
+$ pnpm test (round 2): Test Files 28 passed (28), Tests 387 passed (387). main (261b0b1): 384 tests, + 3 in tests/lint-ignores.test.ts = 387.

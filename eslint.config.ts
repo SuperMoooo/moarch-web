@@ -7,7 +7,19 @@ import { defineConfig } from "eslint/config";
 import typescript from "typescript-eslint";
 
 export default defineConfig(
-  { ignores: ["dist/", "node_modules/", "templates/", "upstream/", "coverage/"] },
+  {
+    ignores: [
+      "dist/",
+      "node_modules/",
+      "templates/",
+      "upstream/",
+      "coverage/",
+      // Ultron's proof tests, parked under an initiative's `proofs/<area>/`
+      // until a fix brief moves them back into `tests/`. They sit outside
+      // `tsconfig.json`, so the type-aware rules cannot lint them there.
+      "docs/shield/*/proofs/",
+    ],
+  },
   javascript.configs.recommended,
   typescript.configs.strictTypeChecked,
   typescript.configs.stylisticTypeChecked,

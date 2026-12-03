@@ -1,0 +1,13 @@
+# AC1: timeouts as Vitest resolves them (createVitest from vitest/node), 2026-12-03T08:33:52+00:00
+## feature/steady-check working tree, local (GITHUB_ACTIONS unset)
+fast: testTimeout=30000 hookTimeout=30000
+scaffold: testTimeout=1200000 hookTimeout=1200000
+root reporters: [["minimal",{}]]
+## feature/steady-check working tree, GITHUB_ACTIONS=true
+fast: testTimeout=30000 hookTimeout=30000
+scaffold: testTimeout=1200000 hookTimeout=1200000
+root reporters: [["verbose",{}],["github-actions",{}]]
+## main (261b0b1), local
+fast: testTimeout=5000 hookTimeout=10000
+scaffold: testTimeout=1200000 hookTimeout=1200000
+root reporters: [["minimal",{}]]
