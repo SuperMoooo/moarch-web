@@ -20,12 +20,12 @@ worktree of `main` (261b0b1) as the control. Target not run: CI on
 | Criterion | Proved by | Result |
 |---|---|---|
 | AC1 fast project 30 000 ms, scaffold unchanged | Vitest's resolved config (`evidence/ac1-resolved-timeouts.log`); probe tests: a 6 s test and an 11 s hook pass, a hang fails at 30000 ms, and on `main` they fail at 5000/10000 ms (`evidence/ac1-timeout-probe.log`, `ac1-timeout-probe2.log`) | pass |
-| AC2 slowest Windows CI test ≤ 10 s | needs the pushed commit's log. Local: slowest 2414 ms. Baseline from `main`'s Windows CI (run 46979851876): 2089 ms (`evidence/ac2-*.log`) | not verified: target not run |
+| AC2 slowest Windows CI test ≤ 10 s | CI run 47073401314 at b876548: slowest on `windows-latest` 2109 ms (`update --list`), on `ubuntu-latest` 533 ms; every test listed with its duration on both (`evidence/ac2-ac7-ci-run-47073401314.log`) | pass (FRIDAY, after the push) |
 | AC3 only the allowed `tests/` changes | `git diff main -- tests/`: the `cli.test.ts` pin, the scaffold test's `MOARCH_WEB_VERSION` line and import, and the new file; 384 + 3 = 387 (`evidence/ac3-tests-diff-round2.log`) | pass |
 | AC4 `pnpm check` green with a parked proof | exit 0 with `proofs/A1/probe.test.ts`; on `main`, exit 1 (`evidence/ac4-*.log`) | pass |
 | AC5 `isPathIgnored` test, three paths | `tests/lint-ignores.test.ts`, "eslint ignores"; mutations (no ignore, ignore widened to `docs/`) each turn one case red (`evidence/ac5-mutations.log`) | pass |
 | AC6 version 0.1.1, changelog | `package.json`, `CHANGELOG.md` lines 3 and 9 (V2's wording fixed), `--version` prints `0.1.1` | pass |
-| AC7 CI green on `main` | needs the push. The scaffold test V1 broke passes on local light and fails when `generatedWith` drifts from `package.json` (`evidence/ac7-scaffold-generatedwith-local-vite.log`) | not verified: target not run |
+| AC7 CI green on `main` | CI run 47073401314 at b876548: all 6 jobs green (check on Ubuntu and Windows; scaffold vite/start/next on Ubuntu, vite on Windows), no re-runs (`evidence/ac2-ac7-ci-run-47073401314.log`) | pass (FRIDAY, after the push) |
 
 Behaviour 4 is proved too: a stray `docs/shield/scaffold-hardening/stray.ts`
 still fails lint (`evidence/behaviour4-stray-ts-outside-proofs-still-linted.log`).

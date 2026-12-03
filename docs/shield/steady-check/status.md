@@ -17,3 +17,4 @@ Each station adds a row when it finishes. The last row's Next is where the featu
 | 2026-12-03 | EDITH   | passed (5/7 criteria, round 2; V1 and V2 re-checked; AC2 and AC7 need the push, checked by FRIDAY); Ultron not needed: no risk area touched | Vision |
 | 2026-12-03 | Vision  | worthy; retro at the initiative's end | FRIDAY |
 | 2026-12-03 | FRIDAY  | shipped straight to `main` (user); AC2 and AC7 read from that CI run | — |
+| 2026-12-03 | FRIDAY  | CI on `main` at b876548 green, 6/6 jobs: AC2 (Windows slowest 2109 ms of 30 000) and AC7 pass; 7/7 criteria | shipped |
