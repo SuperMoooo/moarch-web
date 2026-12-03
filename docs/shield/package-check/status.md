@@ -13,3 +13,4 @@ Each station adds a row when it finishes. The last row's Next is where the featu
 | 2026-12-03 | Ultron  | survived; 2 open (U1 medium: entry guard skipped through a junction or symlink; U2 low: stderr mixed into the JSON); S1 (artifact swap before publish) for B4, S2 (actionlint image by tag) | Vision |
 | 2026-12-03 | Vision  | worthy; V1–V5, U1, U2 accepted by the user (plan's Later); retro at the initiative's end | FRIDAY |
 | 2026-12-03 | FRIDAY  | shipped | /steward |
+| 2026-12-03 | FRIDAY  | CI on `main` at ba6d99f red: `npm pack --pack-destination release` fails, npm does not create the folder (the script passed, 136 files); AC7 green. Fixed in `fix/package-pack-folder` | /steward |
