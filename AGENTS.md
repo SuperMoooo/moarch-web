@@ -115,9 +115,12 @@ passes, and for a template change, `pnpm test:scaffold` too (or the
   heading (`— unreleased` until tagged), entries written for the people who
   use the CLI.
 - Release: the maintainer pushes the tag `v<version>` on a commit whose
-  `package.json` says that version. `.github/workflows/release.yml` checks,
-  packs and smoke-tests it, then stages it on npm through trusted publishing;
-  it goes live when the maintainer approves it on npmjs.com (Staged Packages).
+  `package.json` says that version. `.github/workflows/release.yml` checks it,
+  runs `.github/workflows/package.yml` (packs, checks the file list with
+  `scripts/package-check.ts` and smoke-tests the tarball on Ubuntu and
+  Windows; every push and pull request runs it too), then stages that tarball
+  on npm through trusted publishing; it goes live when the maintainer approves
+  it on npmjs.com (Staged Packages).
 
 ## After every change, tell the user
 

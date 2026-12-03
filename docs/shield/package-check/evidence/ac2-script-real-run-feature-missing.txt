@@ -1,0 +1,10 @@
+$ printf "*\n" > templates/feature/.npmignore; node scripts/package-check.ts   # npm now leaves templates/feature/ out of the package
+The package does not hold the expected files.
+missing:
+  templates/feature/handlers.ts.eta
+  templates/feature/next-page.tsx.eta
+  templates/feature/page.test.tsx.eta
+  templates/feature/page.tsx.eta
+  templates/feature/queries.ts.eta
+  templates/feature/route.tsx.eta
+exit 1

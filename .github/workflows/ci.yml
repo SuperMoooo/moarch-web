@@ -27,6 +27,25 @@ jobs:
       - run: pnpm check
       - run: pnpm build
 
+  # The package npm would get, packed, checked and run on Ubuntu and Windows.
+  # Beside `check`, not after it, so a pull request hears about both at once.
+  package:
+    uses: ./.github/workflows/package.yml
+
+  # Lints every workflow, so a broken call into package.yml fails a pull
+  # request even though release.yml only runs on a tag. The image bundles
+  # shellcheck for the `run:` scripts.
+  actionlint:
+    name: lint the workflows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+
   scaffold:
     name: scaffold suite (${{ matrix.framework }}, ${{ matrix.os }})
     needs: check

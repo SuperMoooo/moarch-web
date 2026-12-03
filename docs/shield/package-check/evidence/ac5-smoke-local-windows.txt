@@ -1,0 +1,14 @@
+# Local rehearsal on Windows 11 (Git Bash, Node v24.21.0) of package.yml's smoke script, against npm pack of this checkout
+$ npm pack; mkdir try && cd try; npm init -y; npm install ../artifact/*.tgz
+installed moarch-web 0.1.1
+$ npx moarch-web --version
+0.1.1
+$ npx moarch-web init shop --framework vite --dry-run   (exit 0)
+Would write 92 files in <tmp>/try/shop:
+Dry run: nothing was written.
+$ npx moarch-web init shop --framework start --dry-run   (exit 0)
+Would write 101 files in <tmp>/try/shop:
+Dry run: nothing was written.
+$ npx moarch-web init shop --framework next --dry-run   (exit 0)
+Would write 104 files in <tmp>/try/shop:
+Dry run: nothing was written.
