@@ -30,7 +30,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: node scripts/package-check.ts
-      - run: npm pack --pack-destination release
+      # npm pack does not create its destination folder.
+      - run: mkdir -p release && npm pack --pack-destination release
       - uses: actions/upload-artifact@v4
         with:
           name: package
