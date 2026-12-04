@@ -1,5 +1,3 @@
-// The <%= it.feature.title %> feature's mock API: what tests get unless a test says
-// otherwise (`server.use(...)`).
 <% if (it.listable) { -%>
 import { HttpResponse, http, type HttpHandler } from "msw";
 <% } else { -%>

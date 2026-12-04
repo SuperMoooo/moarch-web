@@ -8,7 +8,6 @@ import { server } from "@/testing/server";
 
 import { forwardToApi, type ForwardOptions } from "./forward-to-api";
 
-/** What the stub API saw of one request. */
 interface ReceivedRequest {
   readonly method: string;
   readonly url: string;
@@ -38,7 +37,6 @@ beforeAll(async () => {
         return;
       }
       if (request.url === "/api/v1/streamed") {
-        // Answers at once, then takes longer than the test's timeout to finish.
         response.writeHead(200, { "Content-Type": "text/plain" });
         response.write("first,");
         setTimeout(() => response.end("last"), 400);
@@ -65,8 +63,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   received = [];
-  // These tests forward to a real local server, to see the body streamed and
-  // cut off as it would be: MSW lets calls to this machine through.
+  // MSW lets calls to this machine through, so the body streams to a real local server.
   server.use(http.all(/^http:\/\/127\.0\.0\.1:\d+\//, () => passthrough()));
 });
 
@@ -202,8 +199,7 @@ describe("refusing what may not pass", () => {
     expect(response.status).toBe(413);
   });
 
-  // Node's request stream crashes the server when cancelled mid-upload, and
-  // an answer sent before the upload ends is lost to a reset connection.
+  // Node's request stream crashes the server when cancelled mid-upload.
   it("answers 413 only once the rest of the upload has been read, never cancelling it", async () => {
     const upload = trackedUpload(12);
 
@@ -230,7 +226,6 @@ describe("refusing what may not pass", () => {
   });
 });
 
-/** An upload of [megabytes] 1 MB chunks that records how it was treated. */
 function trackedUpload(megabytes: number): {
   body: ReadableStream<Uint8Array>;
   wasReadToEnd: () => boolean;

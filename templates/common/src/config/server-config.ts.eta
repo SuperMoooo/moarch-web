@@ -1,9 +1,3 @@
-// Configuration only the web server may read. Importing this file from code
-// that runs in the browser fails `pnpm build`<% if (it.isHeavy) { %> (the `server-only` import)<% } else { %> (Start's import protection)<% } %>,
-// so these values can never reach the bundle.
-//
-// They are read when the server starts, not when the app is built, so one
-// build runs against any API: `pnpm build` needs none of them.
 <% if (it.isHeavy) { -%>
 import "server-only";
 <% } else { -%>
@@ -14,14 +8,10 @@ import { z } from "zod";
 
 const httpUrl = z.url({ protocol: /^https?$/ });
 
-// APP_ORIGIN has a default only in development, where it is the dev server.
 function serverConfigSchema(isProduction: boolean): z.ZodType<RawServerConfig> {
   return z.object({
-    /** Where `/api/…` and `/health/ready` are forwarded, and server code calls. */
     API_URL: httpUrl,
-    /** This app's own origin; writes from any other origin are refused. */
     APP_ORIGIN: isProduction ? httpUrl : httpUrl.default("http://localhost:3000"),
-    /** How long the forwarder waits for the API. */
     API_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   });
 }
@@ -47,8 +37,6 @@ export class ServerConfigError extends Error {
 
 /** The configuration read from [env], or a `ServerConfigError` naming what is wrong. */
 export function readServerConfig(env: Readonly<Record<string, string | undefined>>): ServerConfig {
-  // Read from [env] rather than when this file loads, so the production
-  // server can declare production before it checks.
   const parsed = serverConfigSchema(env.NODE_ENV === "production").safeParse(env);
   if (!parsed.success) {
     const problems = parsed.error.issues.map(
@@ -74,11 +62,7 @@ export function serverConfig(): ServerConfig {
   return cachedConfig;
 }
 
-/**
- * Stops the server with a message when the configuration is wrong. Called as
- * the server starts, so a bad deploy fails at once instead of on the first
- * request.
- */
+/** Stops the server with a message when the configuration is wrong. */
 export function exitOnInvalidServerConfig(): void {
   try {
     serverConfig();

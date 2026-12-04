@@ -1,6 +1,3 @@
-// Runs once when the server starts, before it takes a request: a server
-// started without API_URL or APP_ORIGIN stops at once, naming them, instead
-// of failing its first request.
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { exitOnInvalidServerConfig } = await import("@/config/server-config");

@@ -1,6 +1,5 @@
 import { isChunkLoadError } from "./chunk-reload";
 
-// Each test loads the module afresh, as a reload would.
 async function freshRecovery(): Promise<typeof import("./chunk-reload")> {
   vi.resetModules();
   return import("./chunk-reload");

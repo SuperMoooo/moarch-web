@@ -1,4 +1,3 @@
-// The root route: the app shell around every page.
 import type { QueryClient } from "@tanstack/react-query";
 <% if (it.isMedium) { -%>
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
@@ -25,7 +24,6 @@ interface DocumentProps {
   readonly children: ReactNode;
 }
 
-/** The HTML document the server renders around every page, error and not-found page included. */
 function Document({ children }: DocumentProps): ReactElement {
   return (
     <html lang="en" dir="ltr">

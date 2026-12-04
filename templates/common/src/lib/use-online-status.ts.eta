@@ -1,4 +1,3 @@
-// Whether the browser has a network connection, kept current as it changes.
 import { useSyncExternalStore } from "react";
 
 function subscribe(onChange: () => void): () => void {

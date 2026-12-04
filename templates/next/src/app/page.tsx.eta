@@ -1,4 +1,3 @@
-// The home page. Pages stay thin: the page's parts live in its feature.
 import type { ReactElement } from "react";
 
 import { publicConfig } from "@/config/public-config";

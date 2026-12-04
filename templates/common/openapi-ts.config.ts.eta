@@ -1,7 +1,3 @@
-// Generates the typed API client in src/lib/api/generated from openapi.json,
-// the API description committed with the project (`pnpm api:pull` refreshes
-// it, `pnpm api:generate` runs this). Never edit the generated files by hand:
-// `pnpm api:check` fails when they differ from what this config writes.
 import { defineConfig } from "@hey-api/openapi-ts";
 
 export default defineConfig({

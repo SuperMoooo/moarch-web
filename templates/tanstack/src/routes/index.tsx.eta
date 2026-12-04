@@ -1,4 +1,3 @@
-// The home page. Routes stay thin: the page's parts live in its feature.
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 

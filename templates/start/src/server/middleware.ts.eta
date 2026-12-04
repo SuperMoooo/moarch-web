@@ -1,9 +1,4 @@
-// The request middleware every request passes through, in the order
-// src/start.ts lists it: a request ID, the security headers with a new nonce,
-// the Origin check, then the session slot the sign-in trip fills.
-//
-// src/start.ts is loaded in the browser too; Start removes each `.server()`
-// body there, with the server-only imports it used.
+// src/start.ts is loaded in the browser too; Start removes each `.server()` body there, with its server-only imports.
 import { createMiddleware } from "@tanstack/react-start";
 
 import { serverConfig } from "@/config/server-config";
@@ -20,11 +15,7 @@ import {
 
 const isDevelopment = process.env.NODE_ENV !== "production";
 
-/**
- * Gives the request an ID: the browser's when it is well formed, otherwise a
- * new one. The forwarder sends it to the API and the answer carries it back,
- * so a person can quote it and it is found in the API's logs.
- */
+/** Gives the request an ID: the browser's when it is well formed, otherwise a new one. */
 export const requestIdMiddleware = createMiddleware().server(async ({ request, next }) => {
   const requestId = requestIdFor(request.headers.get(REQUEST_ID_HEADER));
   const result = await next({ context: { requestId } });
@@ -32,12 +23,7 @@ export const requestIdMiddleware = createMiddleware().server(async ({ request, n
   return result;
 });
 
-/**
- * Puts the security headers on the answer, with a nonce new to this response,
- * and keeps a page with that nonce out of shared caches.
- * The router reads the nonce from the context and stamps it on every script
- * it renders (src/router.tsx).
- */
+/** Puts the security headers, with a nonce new to this response, on the answer. */
 export const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => {
   const nonce = newNonce();
   const result = await next({ context: { nonce } });

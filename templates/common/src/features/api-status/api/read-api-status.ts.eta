@@ -1,9 +1,4 @@
-// Reads the API's readiness check, `/health/ready`, by its path.
-//
-// By path, not through a generated function: an API that renames its
-// operations, or has no readiness check at all, cannot break this file's
-// typecheck. moarch-py answers "not ready" with a 503 carrying its normal
-// body, not the error shape, so 503 is read as an answer and never retried.
+// moarch-py answers "not ready" with a 503 and its normal body, so a 503 is an answer, never retried.
 import { z } from "zod";
 
 import { apiErrorFromResponse, unexpectedResponse } from "@/lib/api/api-error";

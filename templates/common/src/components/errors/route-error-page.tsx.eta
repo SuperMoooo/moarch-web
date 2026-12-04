@@ -2,8 +2,6 @@
 "use client";
 
 <% } -%>
-// The error page a route shows when it throws, with the reload guard for a
-// route whose code could not be loaded after a deploy.
 import { useState, type ReactElement } from "react";
 
 import { useOnlineStatus } from "@/lib/use-online-status";
@@ -19,9 +17,7 @@ interface RouteErrorPageProps {
 /** Shows [error] as the error page, or reloads once when it is a failed code load. */
 export function RouteErrorPage({ error }: RouteErrorPageProps): ReactElement {
   const isOnline = useOnlineStatus();
-  // Decided once, when the page first renders for this error. Recovering is
-  // safe to call twice (React's strict mode does), as a reload under way is
-  // remembered.
+  // React's strict mode calls this twice; a reload already under way is remembered.
   const [recovery] = useState<ChunkRecovery | undefined>(() =>
     isChunkLoadError(error) ? recoverFromChunkLoadFailure() : undefined,
   );
@@ -30,7 +26,6 @@ export function RouteErrorPage({ error }: RouteErrorPageProps): ReactElement {
     return <ErrorPage isOffline />;
   }
   if (recovery === "reloading") {
-    // Show nothing rather than an error that is about to go away.
     return <div aria-busy="true" />;
   }
   return <ErrorPage reference={errorReference(error)} />;

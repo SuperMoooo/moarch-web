@@ -3,16 +3,13 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-// Unit and component tests: jsdom for the browser, MSW for the API.
 export default defineConfig({
   plugins: [react()],
 <% if (it.isHeavy) { -%>
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
-      // `server-only` throws outside a React server bundle, which a test
-      // never is. `pnpm build` is what proves server code stays out of the
-      // browser; here the package resolves to its own empty module.
+      // `server-only` throws outside a React server bundle, which a test never is.
       "server-only": fileURLToPath(new URL("./node_modules/server-only/empty.js", import.meta.url)),
     },
   },

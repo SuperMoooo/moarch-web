@@ -1,12 +1,7 @@
-// What a person sees when something breaks: a plain message and, when there
-// is one, a reference to quote to support. Never the error's own message or
-// stack, which can hold server details.
 import type { ReactElement } from "react";
 
 interface ErrorPageProps {
-  /** A request ID or error digest that ties this page to the logs. */
   readonly reference?: string | undefined;
-  /** Whether the failure is the connection being down. */
   readonly isOffline?: boolean;
 }
 

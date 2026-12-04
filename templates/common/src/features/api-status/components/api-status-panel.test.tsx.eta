@@ -6,7 +6,6 @@ import { server } from "@/testing/server";
 
 import { ApiStatusPanel } from "./api-status-panel";
 
-/** Answers the readiness check with [answer], counting the calls. */
 function answerReadiness(answer: () => Response): { calls: number } {
   const counter = { calls: 0 };
   server.use(
@@ -82,7 +81,6 @@ describe("the API status panel", () => {
       vi.restoreAllMocks();
     });
 
-    /** Renders the panel against a ready API and waits for the first check. */
     async function renderChecked(): Promise<{ calls: number }> {
       const readiness = answerReadiness(() => HttpResponse.json({ status: "ok" }));
       renderWithProviders(<ApiStatusPanel />);
@@ -128,7 +126,6 @@ describe("the API status panel", () => {
 
     it("when the connection comes back after a while offline", async () => {
       const readiness = await renderChecked();
-      // Hidden, so no 30-second check is waiting to resume once online.
       setTabVisible(false);
       setOnline(false);
       await vi.advanceTimersByTimeAsync(2 * THIRTY_SECONDS);

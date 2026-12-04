@@ -1,6 +1,3 @@
-// Forwards exactly `/health/ready` to the API, for the home page's status
-// panel. `/health` itself is not forwarded: it is the API's own liveness, and
-// this app's container checks `/`.
 import { createFileRoute } from "@tanstack/react-router";
 
 import { forwardRoute } from "@/server/forward-route";

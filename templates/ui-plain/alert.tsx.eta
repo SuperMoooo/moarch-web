@@ -1,5 +1,4 @@
-// The plain UI kit: shadcn/ui's names, props and classes, without Radix, so a
-// project can add shadcn/ui later and keep every import.
+// shadcn/ui's names, props and classes without Radix, so adding shadcn/ui later keeps every import.
 import * as React from "react";
 
 import { cn } from "@/lib/cn";

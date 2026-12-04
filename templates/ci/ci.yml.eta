@@ -1,6 +1,3 @@
-# The checks every push and pull request must pass: the same `pnpm check` the
-# editor, the git hooks and agents run, then the build<% if (it.has.e2e) { %>, the end-to-end tests<% } %>,
-# the generated API client and the dependency audit.
 name: CI
 
 on:

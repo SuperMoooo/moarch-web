@@ -1,7 +1,3 @@
-// The <%= it.feature.title %> feature's calls to the API: a query hook per read and a
-// mutation per write, each wrapping a function of the generated client
-// (src/lib/api/generated), with the client's IDs, retries and errors: a
-// failed call is always an ApiError (src/lib/api/api-error.ts).
 import {
 <% if (it.hasMutations) { -%>
   useMutation,
@@ -26,11 +22,9 @@ import {
 <% } -%>
 } from "@/lib/api/generated/sdk.gen";
 
-/** Every query of this feature starts with this key, so a write can refresh them all. */
 const FEATURE_KEY = "<%= it.feature.kebab %>";
 <% for (const operation of it.operations) { -%>
 
-/** What `<%= operation.functionName %>` answers with (`unknown` when the API does not say). */
 type <%= operation.typeName %>Answer = Exclude<
   Awaited<ReturnType<typeof <%= operation.functionName %>>>["data"],
   undefined
@@ -41,7 +35,6 @@ type <%= operation.typeName %>Answer = Exclude<
 export function <%= operation.hookName %>(
   ...options: Parameters<typeof <%= operation.functionName %>>
 ): UseQueryResult<<%= operation.typeName %>Answer, ApiError> {
-  // callSdk only ever rejects with an ApiError.
   return useQuery<<%= operation.typeName %>Answer, ApiError>({
     queryKey: [FEATURE_KEY, "<%= operation.functionName %>", ...options],
     queryFn: () => callSdk<<%= operation.typeName %>Answer>(() => <%= operation.functionName %>(...options)),

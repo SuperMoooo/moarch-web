@@ -1,6 +1,3 @@
-// The security headers every response carries (ADR 0005), as one table the
-// dev server, the web server and the nginx template all follow.
-
 /** Builds the Content-Security-Policy. [scriptSources] are added to `script-src`. */
 export function contentSecurityPolicy(options: {
   readonly scriptSources: readonly string[];
@@ -9,14 +6,12 @@ export function contentSecurityPolicy(options: {
   const scriptSources = ["'self'", ...options.scriptSources];
   const connectSources = ["'self'"];
   if (options.isDevelopment) {
-    // Hot reload talks to the dev server over a WebSocket.
     connectSources.push("ws:");
   }
   const directives = [
     "default-src 'self'",
     `script-src ${scriptSources.join(" ")}`,
-    // React's style attributes and Radix's positioning set inline styles; no
-    // script can run from a style, so this does not weaken script-src.
+    // React's style attributes and Radix's positioning set inline styles.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",

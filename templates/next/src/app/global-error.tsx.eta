@@ -1,6 +1,5 @@
 "use client";
 
-// Shown when the root layout itself throws, so it renders its own document.
 import type { ReactElement } from "react";
 
 import { ErrorPage } from "@/components/errors/error-page";

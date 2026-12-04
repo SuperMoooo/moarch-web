@@ -1,5 +1,4 @@
-// The plain UI kit: shadcn/ui's names, props and classes, without Radix, so a
-// project can add shadcn/ui later and keep every import.
+// shadcn/ui's names, props and classes without Radix, so adding shadcn/ui later keeps every import.
 import * as React from "react";
 
 import { cn } from "@/lib/cn";
@@ -34,7 +33,6 @@ export interface ButtonVariantProps {
   readonly size?: keyof typeof SIZES | null;
 }
 
-/** The classes of a button, for a link or other element that should look like one. */
 function buttonVariants({
   variant,
   size,
@@ -53,8 +51,7 @@ function Button({
 }: React.ComponentProps<"button"> &
   ButtonVariantProps & { asChild?: boolean }): React.ReactElement {
   const classes = buttonVariants({ variant, size, className: className ?? "" });
-  // asChild: style the one child (a link, say) as the button instead of
-  // wrapping it, as Radix's Slot does.
+  // asChild styles the one child as the button instead of wrapping it, as Radix's Slot does.
   if (asChild && React.isValidElement<{ className?: string }>(children)) {
     return React.cloneElement(children, {
       className: cn(classes, children.props.className),

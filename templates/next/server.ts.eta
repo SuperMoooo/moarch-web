@@ -1,9 +1,4 @@
-// Runs the production build (`pnpm build`, then `pnpm start`) through Next's
-// custom-server API, so this server sees each connection before Next does.
-//
-// It appends the address of whoever connected to X-Forwarded-For, as nginx
-// does: Next itself fills that header only when the browser sent none, so a
-// browser could otherwise hide its address from the API's rate limit.
+// Next fills X-Forwarded-For only when the browser sent none, so this server appends the connection's address itself.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
@@ -18,18 +13,10 @@ import {
 } from "./src/server/forwarding.ts";
 import { SECURITY_HEADERS, contentSecurityPolicy } from "./src/server/security-headers.ts";
 
-// This file only ever runs the production build, so production rules apply:
-// APP_ORIGIN is required (src/instrumentation.ts checks the configuration
-// as the app starts). `next start` sets this itself, which is why Next types
-// it read-only; a custom server must set it before Next loads.
+// `next start` sets this itself, which is why Next types it read-only; a custom server must set it before Next loads.
 Reflect.set(process.env, "NODE_ENV", "production");
 
-/**
- * The deployment ID the build was made with, as `next build` recorded it.
- * next.config.ts works it out again when the server starts, and could get
- * another answer (no git in a container, a later time); the server must
- * report the build's, or every tab would reload on every navigation.
- */
+// next.config.ts could work out another ID at start (no git in a container), and every tab would then reload on every navigation.
 function builtDeploymentId(): string {
   const builtFiles: unknown = JSON.parse(readFileSync(".next/required-server-files.json", "utf8"));
   const config =
@@ -65,8 +52,7 @@ function forwardedFor(
 const port = Number(process.env.PORT ?? "3000");
 
 createServer((request, response) => {
-  // Read as the browser sent it: Next resolves `..` before routing, which
-  // would turn `/api/../x` into a page instead of the 400 it must get.
+  // Next resolves `..` before routing, which would turn `/api/../x` into a page.
   if (isRefusedForwardPath(request.url ?? "/")) {
     response.writeHead(BAD_PATH.status, {
       ...SECURITY_HEADERS,
@@ -84,10 +70,7 @@ createServer((request, response) => {
   if (clientChain !== undefined) {
     request.headers["x-forwarded-for"] = clientChain;
   }
-  // Next builds `request.url`, and so the X-Forwarded-Proto the API gets,
-  // from this header when it is there: it must say how this server was
-  // reached (plain HTTP, as with medium and light's nginx `$scheme`), never
-  // what the client claims.
+  // Next builds `request.url`, and so the API's X-Forwarded-Proto, from this header: never the client's claim.
   request.headers["x-forwarded-proto"] = "http";
   handle(request, response).catch((error: unknown) => {
     console.error(error);

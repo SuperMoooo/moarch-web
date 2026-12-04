@@ -1,12 +1,3 @@
-// The rules for forwarding a browser's call to the API (ADR 0006).
-//
-// The browser only ever calls its own origin; `/api/…` and exactly
-// `/health/ready` are passed on to `API_URL`. These rules decide what may pass:
-// the path (never out of `/api/`, never to another host), the headers (an
-// allowlist; cookies and authorization wait for sign-in), the request ID, and
-// the user's address for the API's rate limit. Every forwarder uses them: the
-// dev server, and the web server or nginx in production.
-
 /** The only request headers passed on to the API. */
 export const FORWARDED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   "content-type",
@@ -35,7 +26,6 @@ export const HOP_BY_HOP_HEADERS: ReadonlySet<string> = new Set([
 /** The largest request body passed on: 10 MB. */
 export const MAX_FORWARDED_BODY_BYTES = 10 * 1024 * 1024;
 
-/** moarch-py's rule for a request ID it keeps; any other is replaced. */
 const WELL_FORMED_REQUEST_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
 /** A forwarding failure, answered in moarch-py's error shape. */
@@ -75,15 +65,8 @@ function hasUnsafeSegment(decodedPath: string): boolean {
   return decodedPath.split("/").some((segment) => segment === "." || segment === "..");
 }
 
-/**
- * The URL to forward [pathAndQuery] to, or undefined when it may not be
- * forwarded (the caller answers 400). The path must start with `/api/` or be
- * exactly `/health/ready`, and must not climb out of it with `..` in any
- * spelling (`/api/../x`, `/api/%2e%2e/x`, `/api/..%2fx`). The target is always
- * [apiUrl] plus that path and query: the browser can never choose the host.
- */
+/** The URL to forward [pathAndQuery] to, or undefined when it may not be forwarded. */
 export function forwardTarget(pathAndQuery: string, apiUrl: string): URL | undefined {
-  // `//host/...` would be read as another host by a URL parser.
   if (!pathAndQuery.startsWith("/") || pathAndQuery.startsWith("//")) {
     return undefined;
   }
@@ -111,15 +94,9 @@ export function forwardTarget(pathAndQuery: string, apiUrl: string): URL | undef
   return target.origin === base.origin ? target : undefined;
 }
 
-/**
- * Whether [rawPath], exactly as the client sent it, aims at the API but may
- * not be forwarded. A server resolves `..` before routing, so `/api/../x`
- * would otherwise reach a page as `/x`; this answers it 400 first, as the
- * forwarding rules say.
- */
+/** Whether [rawPath], exactly as the client sent it, aims at the API but may not be forwarded. */
 export function isRefusedForwardPath(rawPath: string): boolean {
   const aimsAtApi = rawPath.startsWith("/api/") || rawPath.startsWith("/health/ready");
-  // Only the path matters here, so any valid API address will do.
   return aimsAtApi && forwardTarget(rawPath, "http://api.invalid") === undefined;
 }
 
@@ -136,11 +113,7 @@ export function requestIdFor(incoming: string | null | undefined): string {
     : newRequestId();
 }
 
-/**
- * `X-Forwarded-For` with the address the request came from appended, as
- * nginx's `$proxy_add_x_forwarded_for` does. The API decides which entries it
- * trusts; the last one is always the one this server saw.
- */
+/** `X-Forwarded-For` with the address the request came from appended. */
 export function appendForwardedFor(
   existing: string | null | undefined,
   clientAddress: string | undefined,

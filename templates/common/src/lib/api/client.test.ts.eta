@@ -10,7 +10,6 @@ import { IDEMPOTENCY_KEY_HEADER, REQUEST_ID_HEADER, apiFetch } from "./transport
 
 const anything = z.unknown();
 
-/** Answers [path] with each of [answers] in turn, recording every request it saw. */
 function answerInTurn(
   method: "get" | "post",
   path: string,
@@ -223,15 +222,12 @@ describe("errors", () => {
   });
 
   it("reports an answer whose body stalls past the timeout as a timeout, with its request ID", async () => {
-    // A stand-in for fetch, not MSW: MSW's socket layer trips an assertion in
-    // Node's fetch when a mocked body is aborted. Like the real fetch, the
-    // body errors with the signal's reason once the call gives up.
+    // Not MSW: its socket layer trips an assertion in Node's fetch when a mocked body is aborted.
     const seen: Request[] = [];
     vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
       seen.push(request);
       const body = new ReadableStream<Uint8Array>({
         start(controller): void {
-          // The headers and the first bytes arrive; the rest never does.
           controller.enqueue(new TextEncoder().encode("[1,"));
           request.signal.addEventListener("abort", () => {
             controller.error(request.signal.reason);

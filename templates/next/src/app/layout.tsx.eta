@@ -1,4 +1,3 @@
-// The HTML document around every page, with the app shell inside it.
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import type { ReactElement, ReactNode } from "react";
@@ -17,8 +16,7 @@ interface RootLayoutProps {
 
 /** The layout every page renders inside. */
 export default async function RootLayout({ children }: RootLayoutProps): Promise<ReactElement> {
-  // Every page renders per request, so each response carries its own CSP
-  // nonce; a page built ahead of time would share one (docs/SECURITY.md).
+  // A page built ahead of time would share one CSP nonce (docs/SECURITY.md).
   await connection();
   return (
     <html lang="en" dir="ltr">

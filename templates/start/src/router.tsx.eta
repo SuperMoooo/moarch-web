@@ -1,7 +1,3 @@
-// The router: the route tree that `pnpm routes` generates from src/routes,
-// plus what every route shares (the query client, the error and not-found
-// pages). Start calls `getRouter` once per request on the server, and once in
-// the browser.
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { getGlobalStartContext } from "@tanstack/react-start";
@@ -16,7 +12,6 @@ import { routeTree } from "./routeTree.gen";
 /** The app's router, typed by its routes so links and params are checked. */
 export type AppRouter = ReturnType<typeof createRouter<typeof routeTree>>;
 
-/** The nonce the request middleware gave this response, on the server; none in the browser. */
 function requestNonce(): string | undefined {
   const context: unknown = getGlobalStartContext();
   if (
@@ -34,7 +29,6 @@ interface ProvidersProps {
   readonly children: ReactNode;
 }
 
-/** The providers around every page, for one query client. */
 function providersFor(queryClient: QueryClient): (props: ProvidersProps) => ReactElement {
   return function Providers({ children }: ProvidersProps): ReactElement {
     return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
@@ -53,8 +47,6 @@ export function getRouter(): AppRouter {
     defaultErrorComponent: RouteErrorPage,
     defaultNotFoundComponent: NotFoundPage,
     scrollRestoration: true,
-    // Every script and style tag Start renders carries this response's
-    // nonce, which is what lets them run under the CSP.
     ...(nonce === undefined ? {} : { ssr: { nonce } }),
   });
 }

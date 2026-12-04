@@ -2,7 +2,6 @@
 "use client";
 
 <% } -%>
-// The frame around every page: the app's name, the navigation and the page.
 <% if (it.isHeavy) { -%>
 import Link from "next/link";
 import { usePathname } from "next/navigation";

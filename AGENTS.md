@@ -86,6 +86,11 @@ install).
 - Generated code follows the rules it teaches: no `any`, a return type on every
   function, direction-neutral Tailwind classes, features never importing each
   other.
+- Generated code keeps comments near zero (`templates/ai/AGENTS.md.eta`): one
+  line, only for a workaround for an outside bug, a platform quirk, a regex's
+  format, a comment a lint rule needs, or a `// moarch:` anchor; a design
+  explanation goes in the generated `docs/`. A one-line doc comment on every
+  exported function and component.
 
 ## Code you can read
 

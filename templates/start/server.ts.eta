@@ -1,10 +1,3 @@
-// Runs the production build (`pnpm build`, then `pnpm start`): serves the
-// browser's files from dist/client and hands every other request to the app's
-// server bundle, dist/server/server.js.
-//
-// The configuration is checked first, so a server started without API_URL
-// stops at once with a message naming it, instead of failing its first
-// request.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -20,7 +13,6 @@ import {
 } from "./src/server/forwarding.ts";
 import { SECURITY_HEADERS, contentSecurityPolicy } from "./src/server/security-headers.ts";
 
-/** What dist/server/server.js exports: a fetch handler. */
 interface ServerEntry {
   fetch: (request: Request) => Response | Promise<Response>;
 }
@@ -35,7 +27,6 @@ function isServerEntry(value: unknown): value is ServerEntry {
 }
 
 async function loadServerEntry(): Promise<ServerEntry> {
-  // Built by `pnpm build`, so it cannot be imported by name before then.
   const built: unknown = await import(pathToFileURL(resolve("dist/server/server.js")).href);
   const entry =
     typeof built === "object" && built !== null && "default" in built ? built.default : undefined;
@@ -50,15 +41,9 @@ const STATIC_FILE_HEADERS: Readonly<Record<string, string>> = {
   "Content-Security-Policy": contentSecurityPolicy({ scriptSources: [], isDevelopment: false }),
 };
 
-// Files under /assets/ have a hash of their content in their name, so a new
-// version always has a new name: browsers may keep them for a year.
 const ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
-/**
- * Answers 400 to an API path that climbs out of `/api/` (`/api/../x`), read
- * as the client sent it: the server resolves `..` before the app sees the
- * path, which would turn it into a page.
- */
+// The server resolves `..` before the app sees the path, which would turn `/api/../x` into a page.
 function refuseBadForwardPaths(): ServerMiddleware {
   return (request, next) => {
     const rawPath = request.runtime?.node?.req.url ?? new URL(request.url).pathname;
@@ -76,14 +61,8 @@ function refuseBadForwardPaths(): ServerMiddleware {
   };
 }
 
-/**
- * Serves dist/client. Every file gets the security headers; a missing
- * `/assets/…` file is a 404, never a page, so a stale tab's failed code load
- * is seen as one.
- */
 function clientFiles(): ServerMiddleware {
   const serveStatic = staticMiddleware({ dir: "dist/client" });
-  // The app's own answers, which carry their own headers (src/start.ts).
   const appAnswers = new WeakSet<Response>();
   return async (request, next) => {
     const isAsset = new URL(request.url).pathname.startsWith("/assets/");
@@ -108,8 +87,6 @@ function clientFiles(): ServerMiddleware {
   };
 }
 
-// This file only ever runs the production build, so production rules apply:
-// APP_ORIGIN is required.
 process.env.NODE_ENV = "production";
 exitOnInvalidServerConfig();
 const app = await loadServerEntry();

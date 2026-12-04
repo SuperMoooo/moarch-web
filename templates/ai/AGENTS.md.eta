@@ -77,8 +77,11 @@ pnpm dlx moarch-web create feature <name>   # a new business area
 ## Code people can read
 
 Names in the product's words (`unpaidOrders`, not `data`), a verb for a
-function, one job per function, early returns, and a comment for every _why_ a
-reader would stop at. A doc comment on every exported function and component.
+function, one job per function, early returns. Comments near zero: names, types,
+tests and `docs/` carry the meaning. A comment is one line, kept only for a fact
+they cannot carry that a reader would otherwise break: a workaround for an
+outside bug (with its link), a platform quirk, a regex's format. A one-line doc
+comment on every exported function and component.
 
 ## Tests
 
@@ -97,10 +100,10 @@ how to see it.
 
 ## Skills
 
-| Skill                                                    | For                                                         |
-| -------------------------------------------------------- | ----------------------------------------------------------- |
-| [`add-feature`](.agents/skills/add-feature/SKILL.md)     | A new business area, from the API description               |
-| [`fix-bug`](.agents/skills/fix-bug/SKILL.md)             | A bug, reproduced by a test first                           |
-| [`write-tests`](.agents/skills/write-tests/SKILL.md)     | Tests for a component, a hook or the client                 |
-| [`make-readable`](.agents/skills/make-readable/SKILL.md) | Clearer names, smaller functions, comments that explain why |
-| [`explain`](.agents/skills/explain/SKILL.md)             | How the code works, step by step                            |
+| Skill                                                    | For                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------- |
+| [`add-feature`](.agents/skills/add-feature/SKILL.md)     | A new business area, from the API description        |
+| [`fix-bug`](.agents/skills/fix-bug/SKILL.md)             | A bug, reproduced by a test first                    |
+| [`write-tests`](.agents/skills/write-tests/SKILL.md)     | Tests for a component, a hook or the client          |
+| [`make-readable`](.agents/skills/make-readable/SKILL.md) | Clearer names, smaller functions, comments near zero |
+| [`explain`](.agents/skills/explain/SKILL.md)             | How the code works, step by step                     |

@@ -16,9 +16,12 @@ after without being edited.
    (`const isOverdue = …`).
 3. **Components stay small**: a component that fetches, decides and renders
    splits into a hook (`api/`) and a component that renders.
-4. **Comment the why**: a business rule, an order that matters, a workaround, a
-   regex. Never a comment that repeats the code. A doc comment on every
-   exported function and component.
+4. **Comments near zero.** Delete a comment that restates the code, narrates a
+   change or vouches for it ("best approach", "do not change"). Turn one that
+   explains what the code does into a name, a function or a constant; move one
+   that explains a design to `docs/`. Keep one line only for a workaround for an
+   outside bug (with its link), a platform quirk or a regex's format. A one-line
+   doc comment on every exported function and component.
 5. **Keep the rules**: no `any`, declared return types, direction-neutral
    classes, features independent.
 

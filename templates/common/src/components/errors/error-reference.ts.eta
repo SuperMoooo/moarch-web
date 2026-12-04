@@ -1,4 +1,3 @@
-// The reference an error page shows, so a person can quote it to support.
 import { isApiError } from "@/lib/api/api-error";
 
 /** The request ID for an API failure, Next's digest for a server error, or nothing. */

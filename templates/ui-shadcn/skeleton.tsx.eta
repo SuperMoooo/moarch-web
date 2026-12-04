@@ -1,5 +1,4 @@
-// Vendored from shadcn/ui (shadcn@4.23.1, new-york), adjusted to the lint rules:
-// declared return types and direction-neutral classes.
+// Vendored from shadcn/ui (shadcn@4.23.1, new-york), with return types and direction-neutral classes.
 import { cn } from "@/lib/cn";
 
 function Skeleton({ className, ...props }: React.ComponentProps<"div">): React.ReactElement {

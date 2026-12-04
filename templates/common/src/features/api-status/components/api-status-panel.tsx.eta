@@ -2,11 +2,6 @@
 "use client";
 
 <% } -%>
-// The home page's panel: whether the API answers, and whether it is ready.
-//
-// It fetches in the browser only (a query never runs during a server
-// render), and checks again every 30 seconds, when the window regains focus
-// and when the connection comes back.
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 

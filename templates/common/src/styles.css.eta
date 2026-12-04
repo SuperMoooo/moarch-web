@@ -1,11 +1,5 @@
 @import "tailwindcss";
 
-/*
- * The design tokens. Components use a role (`bg-card`, `text-muted-foreground`),
- * never a raw colour, so a rebrand changes this file only. The role names are
- * shadcn/ui's, so its components and this app's read the same palette. OKLCH
- * keeps the steps between shades even to the eye.
- */
 :root {
   --radius: 0.625rem;
 

@@ -1,5 +1,4 @@
-// The pages the navigation lists. `moarch-web create feature` adds a link
-// for each feature at the anchor; keep the anchor inside the array.
+// `moarch-web create feature` adds a link above the anchor; keep it inside the array.
 <% if (it.isTanStack) { -%>
 import type { LinkProps } from "@tanstack/react-router";
 <% } -%>
@@ -7,7 +6,6 @@ import type { LinkProps } from "@tanstack/react-router";
 /** One entry in the navigation. */
 export interface NavLink {
 <% if (it.isTanStack) { -%>
-  /** A route path; the type only accepts routes that exist. */
   readonly to: NonNullable<LinkProps["to"]>;
 <% } else { -%>
   readonly to: string;

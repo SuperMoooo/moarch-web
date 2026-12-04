@@ -1,12 +1,3 @@
-// Calling the API from server code<% if (it.isHeavy) { %> (server components, route handlers)<% } else { %> (server functions, server routes)<% } %>.
-// The browser goes through this app's own `/api/…`; the server is already
-// inside, so it calls API_URL directly, with the same IDs, retries and
-// timeout as the browser (transport.ts).
-//
-// Pass the client to a generated function, and wrap it in `callSdk` for the
-// same `ApiError`s the browser gets:
-//
-//   const status = await callSdk(() => someOperation({ client: serverApiClient() }));
 <% if (it.isHeavy) { -%>
 import "server-only";
 <% } else { -%>

@@ -1,6 +1,3 @@
-// The dev server's forwarding of `/api/…` and `/health/ready` to `API_URL`,
-// following the same rules as production (forwarding.ts) on top of Vite's
-// `server.proxy`.
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { ProxyOptions } from "vite";
@@ -43,10 +40,7 @@ function headerValue(request: IncomingMessage, name: string): string | undefined
   return Array.isArray(value) ? value.join(", ") : value;
 }
 
-/**
- * Vite proxy options that forward to [apiUrl] with the production rules, and
- * add [securityHeaders] to every forwarded answer.
- */
+/** Vite proxy options that forward to [apiUrl] with the production rules. */
 export function apiForwarding(
   apiUrl: string,
   timeoutMs: number,
@@ -58,9 +52,7 @@ export function apiForwarding(
   return {
     target: apiUrl,
     changeOrigin: true,
-    // Answers a path that may not be forwarded, or a body that is too large,
-    // before the proxy sees it. A string return after the answer tells Vite
-    // the request is handled.
+    // A string return after answering tells Vite the request is handled.
     bypass(request, response): string | undefined {
       const requestId = requestIdFor(headerValue(request, "x-request-id"));
       requestIds.set(request, requestId);
@@ -82,8 +74,6 @@ export function apiForwarding(
     configure(proxy): void {
       proxy.on("proxyReq", (proxyRequest, request) => {
         for (const name of proxyRequest.getHeaderNames()) {
-          // Host names the API (changeOrigin set it); everything else passes
-          // only when it is on the allowlist.
           if (name !== "host" && !FORWARDED_REQUEST_HEADERS.has(name)) {
             proxyRequest.removeHeader(name);
           }
@@ -110,8 +100,7 @@ export function apiForwarding(
         }
         for (const name of HOP_BY_HOP_HEADERS) {
           if (name !== "transfer-encoding") {
-            // Node frames the response itself; transfer-encoding stays as it
-            // describes the body Node is about to stream.
+            // Node frames the response itself; transfer-encoding still describes the streamed body.
             Reflect.deleteProperty(proxyResponse.headers, name);
           }
         }

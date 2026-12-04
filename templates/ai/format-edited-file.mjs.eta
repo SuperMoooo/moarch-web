@@ -1,11 +1,5 @@
 // @ts-check
-// Claude Code runs this after every edit (.claude/settings.json → hooks): the
-// file it just wrote is formatted with Prettier and lint-fixed with ESLint, the
-// same as on save in the editor and before a commit.
-//
-// It starts Node directly on each tool's entry file rather than through
-// `pnpm exec`, so no shell is involved on Windows. Plain JavaScript, so it
-// runs before anything is built; the types are JSDoc, checked by `tsc`.
+// Node runs each tool's entry file directly, not `pnpm exec`, so Windows needs no shell.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
@@ -13,10 +7,7 @@ import process from "node:process";
 
 const LINTED = /\.(ts|tsx|js|mjs|cjs|jsx)$/;
 
-/**
- * The path Claude Code just edited, from the hook event on stdin.
- * @returns {string | undefined}
- */
+/** @returns {string | undefined} */
 function readEditedFile() {
   try {
     /** @type {unknown} */
@@ -35,7 +26,6 @@ function readEditedFile() {
 }
 
 /**
- * Runs a tool's entry file with Node, when the tool is installed.
  * @param {string} entryFile
  * @param {readonly string[]} args
  * @returns {void}

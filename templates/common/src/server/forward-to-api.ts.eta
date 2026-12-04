@@ -1,6 +1,3 @@
-// The web server's forwarding of `/api/…` and `/health/ready` to the API,
-// with the rules in forwarding.ts: the path, the allowlisted headers, the
-// request ID, the user's address, the body limit, and the failure answers.
 <% if (it.isHeavy) { -%>
 import "server-only";
 <% } else { -%>
@@ -25,9 +22,7 @@ import {
 export interface ForwardOptions {
   readonly apiUrl: string;
   readonly timeoutMs: number;
-  /** The request ID the middleware gave this request, sent on to the API. */
   readonly requestId: string;
-  /** The address the request came from, appended to `X-Forwarded-For`. */
   readonly clientAddress: string | undefined;
 }
 
@@ -58,22 +53,14 @@ function forwardedHeaders(
   }
   const url = new URL(request.url);
   headers.set("X-Forwarded-Proto", url.protocol.replace(":", ""));
-  // The Host the browser used, not the URL's host: Next builds `request.url`
-  // from its own configured host and port (localhost:3000), whatever the
-  // browser reached. The API decides whether to trust this value.
+  // Next builds `request.url` from its own configured host and port, not the host the browser reached.
   headers.set("X-Forwarded-Host", request.headers.get("host") ?? url.host);
-  // The body is passed on as a stream; fetch sets its own length or chunking.
   headers.delete("content-length");
   return headers;
 }
 
-// The browser's upload is never cancelled, only read to its end and
-// dropped, and a refusal is answered once it has ended. Cancelling Node's
-// request stream while data still arrives crashes the server ("Controller is
-// already closed"); answering first and closing with data unread resets the
-// connection, and the browser never sees the answer.
+// Cancelling Node's request stream mid-upload crashes the server ("Controller is already closed"), and answering before it ends resets the connection.
 
-/** Reads what is left of [reader] and drops it. */
 async function discardRest(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
   try {
     while (!(await reader.read()).done) {
@@ -84,7 +71,6 @@ async function discardRest(reader: ReadableStreamDefaultReader<Uint8Array>): Pro
   }
 }
 
-/** Settles when [signal] aborts. */
 function untilAborted(signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     signal.addEventListener(
@@ -97,14 +83,11 @@ function untilAborted(signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Waits for a refused upload to end, but never past [deadline]: an endless one is cut off. */
 async function afterUploadEnds(ended: Promise<void>, deadline: AbortSignal): Promise<void> {
   await Promise.race([ended, untilAborted(deadline)]);
 }
 
-/** The browser's upload as it is forwarded, and when it has been read to its end. */
 interface LimitedUpload {
-  /** The upload, failing with `BodyTooLargeError` once more than 10 MB has passed. */
   readonly body: ReadableStream<Uint8Array>;
   readonly ended: Promise<void>;
 }
@@ -138,14 +121,11 @@ function limitedUpload(source: ReadableStream<Uint8Array>): LimitedUpload {
       }
       controller.enqueue(chunk.value);
     },
-    // fetch gives up on the body when the API fails or is too slow.
     cancel: dropRest,
   });
   return { body, ended };
 }
 
-// Never passed back: the API's cookies (sign-in decides those), and the
-// body's encoding and length, since fetch has already decoded the body.
 const WITHHELD_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
   "set-cookie",
   "content-encoding",
@@ -180,8 +160,6 @@ export async function forwardToApi(request: Request, options: ForwardOptions): P
   if (target === undefined) {
     return failure(BAD_PATH, requestId);
   }
-  // The limit is on the API's answer starting, not on its body: once the
-  // headers arrive the clock stops, so a long download streams to the end.
   const deadline = new AbortController();
   const clock = setTimeout(() => {
     deadline.abort(new DOMException("The API did not answer in time.", "TimeoutError"));
@@ -205,7 +183,6 @@ export async function forwardToApi(request: Request, options: ForwardOptions): P
       body: upload?.body ?? null,
       signal: AbortSignal.any([timeout, request.signal]),
       redirect: "manual",
-      // Streams the body to the API as it arrives, rather than buffering it.
       duplex: "half",
     } as RequestInit);
     clearTimeout(clock);
@@ -215,7 +192,6 @@ export async function forwardToApi(request: Request, options: ForwardOptions): P
       headers: returnedHeaders(response),
     });
   } catch (error) {
-    // Read before waiting for the upload, which may itself run out the clock.
     const hasTimedOut = timeout.aborted;
     if (upload !== undefined) {
       await afterUploadEnds(upload.ended, timeout);

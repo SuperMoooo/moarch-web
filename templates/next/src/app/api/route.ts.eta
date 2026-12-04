@@ -1,5 +1,3 @@
-// Forwards every `/api/…` call to API_URL, by the rules in
-// src/server/forwarding.ts.
 import { forwardRoute } from "@/server/forward-route";
 
 export const GET = forwardRoute;

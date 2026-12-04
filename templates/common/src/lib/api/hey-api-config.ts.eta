@@ -1,6 +1,4 @@
-// The generated client's starting configuration, which hey-api loads through
-// `runtimeConfigPath` in openapi-ts.config.ts: calls go to this app's own
-// origin, through `apiFetch` and its IDs, retries and timeout.
+// hey-api loads this through `runtimeConfigPath` in openapi-ts.config.ts.
 
 import type { CreateClientConfig } from "./generated/client.gen";
 import { apiFetch } from "./transport";

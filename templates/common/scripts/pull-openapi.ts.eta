@@ -1,5 +1,3 @@
-// `pnpm api:pull`: fetches the API's description, `${API_URL}/openapi.json`,
-// into openapi.json. API_URL comes from .env. Then run `pnpm api:generate`.
 import { writeFileSync } from "node:fs";
 
 function readApiUrl(): string {

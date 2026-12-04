@@ -1,5 +1,3 @@
-// The mock API that tests run against: MSW answers fetch in Node, so tests
-// exercise the real client, retries and error mapping without a real API.
 import { setupServer } from "msw/node";
 
 import { handlers } from "./handlers";

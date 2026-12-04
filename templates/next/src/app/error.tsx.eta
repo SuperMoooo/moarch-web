@@ -1,7 +1,6 @@
 "use client";
 
-// Shown when a page throws, inside the layout. In production Next replaces
-// a server error with a digest, which is the reference the page shows.
+// In production Next replaces a server error with a digest, which is the reference the page shows.
 import type { ReactElement } from "react";
 
 import { RouteErrorPage } from "@/components/errors/route-error-page";

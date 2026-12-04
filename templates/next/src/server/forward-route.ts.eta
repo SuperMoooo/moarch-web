@@ -1,10 +1,4 @@
-// The handler both forwarding routes use (`/api/…` and `/health/ready`).
-//
-// These two routes are left out of src/proxy.ts: with a proxy in front, Next
-// buffers each request body and silently cuts it short at a size limit, so
-// an 11 MB upload would reach the API as a truncated 10 MB one. Here the body
-// streams through untouched, and the forwarder refuses it with 413 once it
-// passes 10 MB. The handler runs the proxy's chain itself, in the same order.
+// Left out of src/proxy.ts: behind a proxy, Next buffers each request body and silently truncates it at a size limit.
 import "server-only";
 
 import { serverConfig } from "@/config/server-config";
@@ -30,11 +24,7 @@ export async function forwardRoute(request: Request): Promise<Response> {
         apiUrl: config.apiUrl,
         timeoutMs: config.apiTimeoutMs,
         requestId,
-        // server.ts has already appended the address of whoever connected
-        // to X-Forwarded-For, which the forwarder passes on. Under `next dev`
-        // there is no server.ts and a route handler cannot see the
-        // connection, so the browser's header goes on as it was sent
-        // (docs/SECURITY.md).
+        // Under `next dev` a route handler cannot see the connection, so the browser's X-Forwarded-For goes on as sent.
         clientAddress: undefined,
       })
     : forbiddenOriginResponse(requestId);

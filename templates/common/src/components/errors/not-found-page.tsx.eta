@@ -1,4 +1,3 @@
-// The page for an address the app has no route for.
 import type { ReactElement } from "react";
 
 /** Shown for any unknown path. */

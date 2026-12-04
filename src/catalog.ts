@@ -641,7 +641,7 @@ export const PROJECT_SKILLS: readonly ProjectSkill[] = [
   {
     name: "make-readable",
     description:
-      "Make code easier to read without changing what it does: names, small functions, comments that explain why. Use when asked to clean up or clarify code.",
+      "Make code easier to read without changing what it does: names, small functions, comments near zero. Use when asked to clean up or clarify code.",
   },
   {
     name: "explain",

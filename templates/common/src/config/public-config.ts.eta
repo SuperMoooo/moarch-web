@@ -1,17 +1,6 @@
-// Configuration the browser may see. Every value here ends up in the
-// JavaScript bundle, so nothing secret belongs in it; server-only values
-<% if (it.hasWebServer) { -%>
-// live in server-config.ts.
-<% } else { -%>
-// do not exist on light (the API keeps its own secrets).
-<% } -%>
-//
-// The values are checked when the app is built (the build config calls
-// `parsePublicConfig`), so a bad value fails `pnpm build`, not a user's visit.
 import { z } from "zod";
 
 const publicConfigSchema = z.object({
-  /** The name the app shows in its header and title. */
   appName: z.string().min(1),
 });
 

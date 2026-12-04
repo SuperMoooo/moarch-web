@@ -1,10 +1,4 @@
-// The one error type every API call fails with, whatever the API answered.
-//
-// The API speaks moarch-py's contract, `{"error": {"code", "message"}}`, but
-// FastAPI's own validation errors and `HTTPException`s still answer with
-// `{"detail": ...}`, and a proxy in front of it can answer with an HTML page.
-// Each becomes an `ApiError` with a `code` the UI can switch on and the
-// request ID a user can quote.
+// FastAPI's own errors answer `{"detail": ...}`, not moarch-py's `{"error": ...}`, and a proxy may answer HTML.
 
 import { z } from "zod";
 
@@ -18,9 +12,7 @@ export class ApiError extends Error {
   readonly status: number;
   /** `not_found`, `validation_error`, `network_error`, `timeout`… */
   readonly code: string;
-  /** The ID that ties this failure to the API's logs. */
   readonly requestId: string;
-  /** For a validation error, each field's problem. */
   readonly fieldErrors: FieldErrors | undefined;
 
   constructor(details: {
@@ -55,8 +47,7 @@ const fastApiValidationError = z.object({
     .min(1),
 });
 
-// FastAPI starts each `loc` with where the value came from; the field's own
-// name is what follows (`["body", "address", "city"]` → `address.city`).
+// FastAPI's `loc` starts with the value's source: `["body", "address", "city"]` → `address.city`.
 const LOCATION_PREFIXES: ReadonlySet<string> = new Set([
   "body",
   "query",

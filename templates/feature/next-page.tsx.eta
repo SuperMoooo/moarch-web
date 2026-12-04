@@ -1,4 +1,3 @@
-// The <%= it.feature.title %> page. Pages stay thin: the page lives in its feature.
 import type { ReactElement } from "react";
 
 import { <%= it.feature.pascal %>Page } from "@/features/<%= it.feature.kebab %>/components/<%= it.feature.kebab %>-page";

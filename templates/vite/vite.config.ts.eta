@@ -1,6 +1,3 @@
-// The dev server and the build. In development the dev server forwards
-// `/api/…` and `/health/ready` to API_URL (from .env) and sends the security
-// headers; in production nginx does both (nginx.conf.template).
 import { randomBytes } from "node:crypto";
 
 import tailwindcss from "@tailwindcss/vite";
@@ -14,12 +11,10 @@ import { SECURITY_HEADERS, contentSecurityPolicy } from "./src/server/security-h
 
 export default defineConfig(({ command, mode }): UserConfig => {
   const env = loadEnv(mode, process.cwd(), "");
-  // Fails the build on a bad public value, before anyone loads the app.
   parsePublicConfig(env);
   const apiUrl = env.API_URL ?? "http://localhost:8000";
   const timeoutMs = Number(env.API_TIMEOUT_MS ?? "30000");
-  // The dev server injects React's hot-reload preamble as an inline script;
-  // this nonce, new each time the server starts, lets exactly that run.
+  // The dev server injects React's hot-reload preamble as an inline script; this nonce lets exactly that run.
   const devNonce = randomBytes(16).toString("base64");
   const devHeaders = {
     ...SECURITY_HEADERS,
@@ -29,8 +24,6 @@ export default defineConfig(({ command, mode }): UserConfig => {
     }),
   };
   const forwarding = apiForwarding(apiUrl, timeoutMs, devHeaders);
-  // `pnpm start` (vite preview) serves the production build with the
-  // production policy, as nginx does in the image.
   const previewHeaders = {
     ...SECURITY_HEADERS,
     "Content-Security-Policy": contentSecurityPolicy({ scriptSources: [], isDevelopment: false }),
@@ -39,8 +32,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
 
   return {
     plugins: [
-      // Before React's plugin: it generates the route tree and splits each
-      // route's code into its own file.
+      // Before React's plugin: it generates the route tree.
       tanstackRouter({ target: "react", autoCodeSplitting: true }),
       react(),
       tailwindcss(),

@@ -1,7 +1,5 @@
-# Dependencies
 node_modules/
 
-# Builds
 dist/
 <% if (it.isMedium) { -%>
 .tanstack/
@@ -12,17 +10,14 @@ next-env.d.ts
 <% } -%>
 *.tsbuildinfo
 
-# Tests
 coverage/
 playwright-report/
 test-results/
 
-# Local settings and secrets
 .env
 .env.local
 .env.*.local
 *.pem
 
-# Editors and systems
 .DS_Store
 Thumbs.db

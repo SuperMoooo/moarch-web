@@ -1,5 +1,3 @@
-# Git hooks: the same checks as CI, earlier. `moarch-web init` installs them
-# (`lefthook install`) when this project is the root of its repository.
 pre-commit:
   parallel: true
   commands:

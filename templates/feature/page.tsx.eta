@@ -3,7 +3,6 @@
 
 <% } -%>
 <% if (it.listable) { -%>
-// The <%= it.feature.title %> page: a table of what the API lists.
 import type { ReactElement } from "react";
 
 import { ErrorPage } from "@/components/errors/error-page";
@@ -20,14 +19,12 @@ import {
 
 import { <%= it.listable.hookName %> } from "../api/<%= it.feature.kebab %>-queries";
 
-/** The fields of each item the table shows, in the API's order. */
 const COLUMNS = [
 <% for (const column of it.listable.columns) { -%>
   <%= it.literal(column) %>,
 <% } -%>
 ] as const;
 
-/** A field's value as the table shows it. */
 function cellText(value: unknown): string {
   if (typeof value === "string") {
     return value;
@@ -72,8 +69,6 @@ export function <%= it.feature.pascal %>Page(): ReactElement {
   );
 }
 <% } else { -%>
-// The <%= it.feature.title %> page. No operation in the API description lists its
-// data yet; build the page here, with hooks in ../api once the API has them.
 import type { ReactElement } from "react";
 
 /** The <%= it.feature.title %> page. */

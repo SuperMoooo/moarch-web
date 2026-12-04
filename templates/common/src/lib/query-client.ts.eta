@@ -1,7 +1,3 @@
-// TanStack Query, with its own retry off: the API client already retries what
-// is safe to retry (src/lib/api/transport.ts), keeping one request ID and one
-// idempotency key across the attempts. A second retry layer would multiply
-// the calls and send new IDs.
 import { QueryClient } from "@tanstack/react-query";
 
 /** A query client for one browser tab, or one server render. */

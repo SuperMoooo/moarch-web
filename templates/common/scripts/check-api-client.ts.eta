@@ -1,6 +1,3 @@
-// `pnpm api:check`: fails when src/lib/api/generated is not exactly what
-// openapi.json generates, so a hand edit, or a forgotten `pnpm api:generate`
-// after `pnpm api:pull`, is caught in CI. The folder is left as it was.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
